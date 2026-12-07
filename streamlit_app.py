@@ -7,13 +7,13 @@ import pandas as pd
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 
+from src.data_prep import WORKING_SAMPLE_PATH
 from src.file_extractor import (
     ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text,
 )
 from src.model_runtime import load_results, predict_urls
 
 
-SAMPLE_PATH = Path("data/processed/malicious_urls_balanced_20k.csv")
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 
@@ -126,7 +126,7 @@ def data_view() -> None:
     st.subheader("Data and results")
     source = st.radio("Dataset", ["Sample", "Upload labeled CSV"], horizontal=True)
     if source == "Sample":
-        frame = load_data(str(SAMPLE_PATH))
+        frame = load_data(str(PROJECT_ROOT / WORKING_SAMPLE_PATH))
     else:
         uploaded = st.file_uploader("Labeled URL CSV", type=["csv"], key="labeled-csv")
         if uploaded is None:
@@ -160,6 +160,8 @@ def data_view() -> None:
         return
 
     st.subheader("Saved model results")
+    split = saved["split"]
+    st.caption(f"Saved training run: {split['train']:,} training URLs and {split['test']:,} test URLs.")
     comparison = []
     for row in saved["models"]:
         comparison.append({

@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import SplitResult, quote, unquote, urlsplit
 
-from src.data_prep import CLASSES, COLUMNS, CONTROL, SPACE
+from src.data_prep import CLASSES, COLUMNS, CONTROL, SPACE, WORKING_SAMPLE_PATH
 
 
 FEATURE_SCHEMA_VERSION = 2
@@ -168,7 +168,7 @@ export_feature_csv = export_features
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Export URL features from a cleaned, labeled CSV.")
-    parser.add_argument("--input", type=Path, default=Path("data/processed/malicious_urls_balanced_20k.csv"))
+    parser.add_argument("--input", type=Path, default=WORKING_SAMPLE_PATH)
     parser.add_argument("--output", type=Path, help="Defaults to <input_stem>_features.csv beside the input.")
     args = parser.parse_args()
     destination = args.output or args.input.with_name(args.input.stem + "_features.csv")

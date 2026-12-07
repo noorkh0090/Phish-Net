@@ -26,7 +26,7 @@ password = "replace-with-a-private-password"
 
 Or set `PHISH_NET_PASSWORD` in the hosting environment. Do not commit secrets or uploaded files.
 
-The initial experiments use the balanced 20,000-row CSV in `data/processed/`. See [data/README.md](data/README.md) for file paths, class counts and checksums. The [project plan](PROJECT_PLAN.md) describes the training protocol and application requirements.
+The training notebook and app use the expanded 40,000-row CSV with a stratified 70/30 training and test split in the notebook. See [data/README.md](data/README.md) for file paths, class counts and checksums. The [project plan](PROJECT_PLAN.md) describes the training protocol and application requirements.
 
 Rebuild the ordered feature CSV from the repository root:
 

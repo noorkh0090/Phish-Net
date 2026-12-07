@@ -16,6 +16,7 @@ CLASSES = ("benign", "defacement", "phishing", "malware")
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 SPACE = re.compile(r"\s")
 COLUMNS = ["url", "type"]
+WORKING_SAMPLE_PATH = Path("data/processed/malicious_urls_40k_difficulty_weighted.csv")
 
 
 def clean(source: Path):

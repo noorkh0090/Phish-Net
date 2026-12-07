@@ -3,6 +3,7 @@
 # Local processed datasets
 /data/processed/*
 !/data/processed/malicious_urls_balanced_20k.csv
+!/data/processed/malicious_urls_40k_difficulty_weighted.csv
 /data/raw/
 
 # Byte-compiled / optimized / DLL files
