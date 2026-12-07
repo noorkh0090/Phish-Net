@@ -153,11 +153,20 @@ class FeatureRowTests(unittest.TestCase):
         self.assertGreater(row["url_length"], 0)
 
     def test_short_long_and_unicode_addresses(self):
-        self.assertEqual(extract_features("x")["url_length"], 1)
+        self.assertEqual(extract_features("x")["url_length"], 2)
         self.assertEqual(extract_features("x/" + "a" * 10000)["path_length"], 10001)
         row = extract_features(" café.example/a b ")
         self.assertEqual(row, extract_features("café.example/a%20b"))
         self.assertEqual(row["hostname_length"], 12)
+
+    def test_root_slash_variants_produce_identical_features(self):
+        for suffix in ("", "?id=42", "#top", "?id=42#top"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(
+                    extract_features("shop.example" + suffix),
+                    extract_features("https://shop.example/" + suffix),
+                )
+        self.assertNotEqual(extract_features("shop.example/shop"), extract_features("shop.example/shop/"))
 
 
 class FeatureExportTests(unittest.TestCase):

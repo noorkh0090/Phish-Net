@@ -7,9 +7,10 @@ import pandas as pd
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 
-from src.feature_extractor import FEATURE_COLUMNS, extract_features
-from src.file_extractor import extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text
-from src.model_runtime import load_model, load_results, predict_manual, predict_url
+from src.file_extractor import (
+    ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text,
+)
+from src.model_runtime import load_results, predict_urls
 
 
 SAMPLE_PATH = Path("data/processed/malicious_urls_balanced_20k.csv")
@@ -49,108 +50,71 @@ def require_sign_in() -> bool:
 
 def prediction_view() -> None:
     st.subheader("Predict")
+    mode = st.radio("Input", ["URL", "File"], horizontal=True, key="scan-mode")
+    if mode == "URL":
+        url = st.text_input("URL", key="scan-url").strip()
+        submitted = st.button("Scan", key="scan-button", type="primary", disabled=not url)
+        if not submitted:
+            return
+        items = [ExtractedURL(url, "Direct input")]
+    else:
+        upload = st.file_uploader("CSV, PDF or TXT file", type=["csv", "pdf", "txt"], key="scan-file")
+        if upload is None:
+            return
+        content = upload.getvalue()
+        extension = Path(upload.name).suffix.lower()
+        try:
+            if extension == ".csv":
+                columns = pd.read_csv(pd.io.common.StringIO(content.decode("utf-8-sig")), nrows=0).columns.tolist()
+                column = st.selectbox("CSV URL column", columns, index=columns.index("url") if "url" in columns else 0)
+            if not st.button("Scan", key="scan-button", type="primary"):
+                return
+            if extension == ".csv":
+                _, items = extract_urls_from_csv(content, column)
+            elif extension == ".pdf":
+                items = extract_urls_from_pdf(content)
+            else:
+                items = extract_urls_from_text(content.decode("utf-8-sig"))
+        except (UnicodeDecodeError, ValueError, RuntimeError) as error:
+            st.error(f"The file could not be scanned: {error}")
+            return
+        if not items:
+            st.warning("No usable URLs were found in the uploaded file.")
+            return
+
     try:
-        results = load_results(PROJECT_ROOT)
-        model_names = [row["model"] for row in results["models"]]
-        winner = results["selected_model"]
-        model_name = st.selectbox(
-            "Saved model",
-            model_names,
-            index=model_names.index(winner),
-        )
-        load_model(PROJECT_ROOT, model_name)
-    except (FileNotFoundError, ValueError, KeyError) as error:
-        st.error(f"Trusted model artifacts unavailable: {error}")
+        winner = load_results(PROJECT_ROOT)["selected_model"]
+        with st.spinner("Scanning with five models..."):
+            predictions = predict_urls(PROJECT_ROOT, [item.url for item in items])
+        primary = predictions[winner]
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        st.error(f"The scan could not complete: {error}")
         return
 
-    def show_file_predictions(items):
-        records = []
-        for item in items:
-            try:
-                predicted, probabilities = predict_url(
-                    PROJECT_ROOT,
-                    model_name,
-                    item.url,
-                )
-                records.append({
-                    "url": item.url,
-                    "source": item.source,
-                    "predicted_class": predicted,
-                    **{
-                        f"probability_{name}": score
-                        for name, score in probabilities.items()
-                    },
-                })
-            except (ValueError, RuntimeError) as error:
-                records.append({
-                    "url": item.url,
-                    "source": item.source,
-                    "predicted_class": f"Error: {error}",
-                })
-        st.dataframe(pd.DataFrame(records), use_container_width=True)
+    if mode == "URL":
+        if primary[0] is None:
+            st.error("Invalid URL. Enter a web address with a valid hostname.")
+            return
+        if primary[0] == "benign":
+            st.info("Predicted class: benign")
+        else:
+            st.warning(f"Predicted class: {primary[0]}")
+    else:
+        st.dataframe(pd.DataFrame({
+            "URL": [item.url for item in items],
+            "Source": [item.source for item in items],
+            "Predicted class": [label if label is not None else "Invalid URL" for label in primary],
+        }), hide_index=True)
+    st.caption(f"Primary prediction from {winner}, selected by cross-validation.")
 
-    col1, col2 = st.columns(2)
-    with col1:
-        url = st.text_input("URL")
-        if url:
-            row = extract_features(url)
-            predicted, probabilities = predict_url(PROJECT_ROOT, model_name, url)
-            st.success(f"Predicted class: **{predicted}**")
-            if probabilities:
-                st.bar_chart(
-                    pd.Series(probabilities, name="probability").sort_values()
-                )
-            st.write("Extracted features")
-            st.dataframe(pd.DataFrame([row])[list(FEATURE_COLUMNS)])
-
-    with col2:
-        uploaded = st.file_uploader("Upload a CSV or text-based PDF", type=["csv", "pdf", "txt"])
-        if uploaded is not None:
-            content = uploaded.getvalue()
-            extracted = []
-            if uploaded.type == "text/plain" or uploaded.name.lower().endswith(".txt"):
-                try:
-                    extracted = extract_urls_from_text(content.decode("utf-8-sig"))
-                except UnicodeDecodeError:
-                    st.error("The text file could not be decoded as UTF-8.")
-            elif uploaded.name.lower().endswith(".csv"):
-                try:
-                    text = content.decode("utf-8-sig")
-                    columns = pd.read_csv(pd.io.common.StringIO(text)).columns.tolist()
-                    column = st.selectbox("CSV URL column", columns)
-                    _, extracted = extract_urls_from_csv(content, column)
-                except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
-                    st.error(str(error))
-            else:
-                try:
-                    extracted = extract_urls_from_pdf(content)
-                except (ValueError, RuntimeError) as error:
-                    st.error(str(error))
-
-            if extracted:
-                st.success(f"Extracted {len(extracted)} URL(s).")
-                st.dataframe(
-                    pd.DataFrame({"url": [item.url for item in extracted],
-                                  "source": [item.source for item in extracted]}),
-                    use_container_width=True,
-                )
-                show_file_predictions(extracted)
-            elif uploaded is not None:
-                st.warning("No usable URLs were found in the uploaded file.")
-
-    with st.expander("Manual feature values"):
-        values = {
-            column: st.number_input(column, value=0.0, key=f"feature-{column}")
-            for column in FEATURE_COLUMNS
-        }
-        if st.button("Predict from manual features"):
-            predicted, probabilities = predict_manual(
-                PROJECT_ROOT,
-                model_name,
-                values,
-            )
-            st.success(f"Predicted class: **{predicted}**")
-            st.dataframe(pd.DataFrame([probabilities]))
+    with st.expander("Predictions from all five models"):
+        if mode == "URL":
+            details = pd.DataFrame({"Model": list(predictions),
+                                    "Predicted class": [labels[0] for labels in predictions.values()]})
+        else:
+            details = pd.DataFrame({"URL": [item.url for item in items],
+                                    "Source": [item.source for item in items], **predictions})
+        st.dataframe(details, hide_index=True)
 
 
 @st.cache_data

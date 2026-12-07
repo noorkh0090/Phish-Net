@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from src.model_runtime import load_results, load_model, predict_url
+from src.model_runtime import TRUSTED_MODEL_FILES, load_results, load_model, predict_url, predict_urls
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,8 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 class ModelRuntimeTests(unittest.TestCase):
     def test_results_match_shared_schema(self):
         results = load_results(ROOT)
-        self.assertEqual(results["selected_model"], "XGBoost")
         self.assertEqual(len(results["models"]), 5)
+        winner = max(results["models"], key=lambda row: row["cv_macro_f1_mean"])
+        self.assertEqual(results["selected_model"], winner["model"])
 
     def test_trusted_model_allowlist(self):
         pipeline = load_model(ROOT, "XGBoost")
@@ -38,6 +39,39 @@ class ModelRuntimeTests(unittest.TestCase):
             "malware",
         })
         self.assertAlmostEqual(sum(probabilities.values()), 1.0)
+
+    def test_batch_predictions_match_single_model_predictions(self):
+        urls = ["https://example.test/cart?id=42", "https://docs.example.test/about"]
+        predictions = predict_urls(ROOT, urls)
+        self.assertEqual(tuple(predictions), tuple(TRUSTED_MODEL_FILES))
+        for name, labels in predictions.items():
+            with self.subTest(model=name):
+                self.assertEqual(labels, [predict_url(ROOT, name, url)[0] for url in urls])
+
+    def test_svm_returns_a_class_without_inventing_probabilities(self):
+        label, probabilities = predict_url(
+            ROOT, "Support Vector Machine (SVM)", "https://example.test/cart"
+        )
+        self.assertIn(label, load_results(ROOT)["class_order"])
+        self.assertEqual(probabilities, {})
+
+    def test_malformed_url_is_skipped_without_losing_row_alignment(self):
+        malformed = "www.example test@#$#@#@%#example.com"
+        valid = "https://example.test/cart"
+        predictions = predict_urls(ROOT, [malformed, valid])
+        self.assertEqual(tuple(predictions), tuple(TRUSTED_MODEL_FILES))
+        for labels in predictions.values():
+            self.assertIsNone(labels[0])
+            self.assertIn(labels[1], load_results(ROOT)["class_order"])
+        with self.assertRaisesRegex(ValueError, "valid hostname"):
+            predict_url(ROOT, "XGBoost", malformed)
+
+    def test_root_url_variants_have_identical_predictions(self):
+        variants = ["shop.example", "https://shop.example/", "http://shop.example"]
+        for name, labels in predict_urls(ROOT, variants).items():
+            with self.subTest(model=name):
+                self.assertIsNotNone(labels[0])
+                self.assertEqual(labels, [labels[0]] * len(variants))
 
 
 if __name__ == "__main__":

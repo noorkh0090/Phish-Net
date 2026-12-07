@@ -6,7 +6,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from src.feature_extractor import FEATURE_COLUMNS, extract_features
+from src.data_prep import CLASSES
+from src.feature_extractor import FEATURE_COLUMNS, FEATURE_SCHEMA_VERSION, extract_features
 
 
 TRUSTED_MODEL_FILES = {
@@ -23,7 +24,9 @@ def load_results(root: Path) -> dict:
     results = json.loads(results_path.read_text(encoding="utf-8"))
     if results.get("feature_order") != list(FEATURE_COLUMNS):
         raise ValueError("Saved feature order does not match the shared extractor.")
-    if set(results["class_order"]) != {"benign", "defacement", "phishing", "malware"}:
+    if results.get("feature_schema_version") != FEATURE_SCHEMA_VERSION:
+        raise ValueError("The saved models require a fresh export from the training notebook.")
+    if results["class_order"] != list(CLASSES):
         raise ValueError("Unexpected saved class order.")
     return results
 
@@ -37,29 +40,31 @@ def load_model(root: Path, model_name: str):
     return joblib.load(path)
 
 
+def predict_urls(root: Path, urls: list[str]) -> dict[str, list[str | None]]:
+    """Classify usable URLs and leave invalid entries at their original positions."""
+    frame = pd.DataFrame(map(extract_features, urls), columns=list(FEATURE_COLUMNS), dtype=float)
+    valid = frame.loc[frame["hostname_length"].notna()]
+    results = {name: [None] * len(urls) for name in TRUSTED_MODEL_FILES}
+    if valid.empty:
+        return results
+
+    class_order = load_results(root)["class_order"]
+    for name, labels in results.items():
+        predicted = load_model(root, name).predict(valid)
+        for index, label in zip(valid.index, predicted, strict=True):
+            labels[index] = class_order[int(label)]
+    return results
+
+
 def predict_url(root: Path, model_name: str, url: str) -> tuple[str, dict[str, float]]:
     features = extract_features(url)
-    frame = pd.DataFrame([[features[column] for column in FEATURE_COLUMNS]],
-                         columns=list(FEATURE_COLUMNS))
-    pipeline = load_model(root, model_name)
-    results = load_results(root)
-    predicted_id = int(pipeline.predict(frame)[0])
-    probabilities = {}
-    if hasattr(pipeline, "predict_proba"):
-        scores = pipeline.predict_proba(frame)[0]
-        probabilities = {
-            results["class_order"][index]: float(score)
-            for index, score in enumerate(scores)
-        }
-    else:
-        predicted_label = results["class_order"][predicted_id]
-        probabilities = {predicted_label: 1.0}
-    return results["class_order"][predicted_id], probabilities
+    if features["hostname_length"] is None:
+        raise ValueError("Enter a web URL with a valid hostname.")
+    return predict_manual(root, model_name, features)
 
 
 def predict_manual(root: Path, model_name: str, values: dict) -> tuple[str, dict[str, float]]:
-    frame = pd.DataFrame([[values[column] for column in FEATURE_COLUMNS]],
-                         columns=list(FEATURE_COLUMNS))
+    frame = pd.DataFrame([values], columns=list(FEATURE_COLUMNS), dtype=float)
     pipeline = load_model(root, model_name)
     results = load_results(root)
     predicted_id = int(pipeline.predict(frame)[0])
@@ -67,9 +72,7 @@ def predict_manual(root: Path, model_name: str, values: dict) -> tuple[str, dict
     if hasattr(pipeline, "predict_proba"):
         scores = pipeline.predict_proba(frame)[0]
         probabilities = {
-            results["class_order"][index]: float(score)
-            for index, score in enumerate(scores)
+            results["class_order"][int(label)]: float(score)
+            for label, score in zip(pipeline.classes_, scores, strict=True)
         }
-    else:
-        probabilities = {results["class_order"][predicted_id]: 1.0}
     return results["class_order"][predicted_id], probabilities

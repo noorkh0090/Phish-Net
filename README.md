@@ -28,12 +28,15 @@ Or set `PHISH_NET_PASSWORD` in the hosting environment. Do not commit secrets or
 
 The initial experiments use the balanced 20,000-row CSV in `data/processed/`. See [data/README.md](data/README.md) for file paths, class counts and checksums. The [project plan](PROJECT_PLAN.md) describes the training protocol and application requirements.
 
-Rebuild the ordered feature CSV and final model artifacts with:
+Rebuild the ordered feature CSV from the repository root:
 
 ```console
 uv run --locked python -m src.feature_extractor
-uv run --locked python -m src.train
 ```
+
+Feature extraction represents an omitted web path as `/`. Keep the original URLs in the source CSV and regenerate the features and model artifacts together whenever feature definitions change.
+
+Open [train_and_test.ipynb](notebooks/train_and_test.ipynb) in VS Code or Jupyter with the project Python environment. Run its cells in order to compare, tune, and evaluate the five models. The final cell writes the fitted pipelines and results to `artifacts/`. The app loads those files through [model_runtime.py](src/model_runtime.py).
 
 After changing dependencies, regenerate the submission file with:
 

@@ -35,12 +35,12 @@ Phish-Net/
 
 ## Streamlit interface
 
-Keep both tabs in `streamlit_app.py`. For prediction, pass each URL from `file_extractor.py` to the same `extract_features()` function used by the CSV export, then pass the ordered features to the selected saved pipeline.
+Keep both tabs in `streamlit_app.py`. Each scan passes the ordered features for every URL to all five saved pipelines. The CV winner supplies the primary prediction.
 
 | Screen | What the user can do |
 | --- | --- |
 | 1. Sign in | Use a managed sign-in gate for the team's requested private access. The hosting platform's login can serve as this screen. |
-| 2. Predict | Select a saved model (default to the CV winner). Paste a URL or upload a CSV or text-based PDF. Show each extracted URL, its source row/page and predicted class. Extract the input features automatically. |
+| 2. Predict | Paste a URL or upload a CSV, text-based PDF or TXT file and select Scan. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. |
 | 3. Data and results | Select the sample or upload a labeled CSV to explore size, features, target, balance and key plots. Show saved CV and test results side by side, confusion matrices, ROC/AUC and a brief explanation of the winning model's top features. Uploaded exploration data is separate from the saved experiment. |
 
 ## Team progress
@@ -51,10 +51,15 @@ Keep both tabs in `streamlit_app.py`. For prediction, pass each URL from `file_e
 | [x] **DONE** | A | In `notebooks/train_and_test.ipynb`, load the exported CSV. Use `FEATURE_COLUMNS` as X and `type` as y. Keep `url` for traceability. Use a fixed stratified 70/30 split (seed 42) and the same five stratified training folds for all models. Fit imputation and scaling inside each fold. Encode categorical inputs if introduced. | [Executed baseline notebook](notebooks/train_and_test.ipynb) with a table for Naive Bayes, Decision Tree, Random Forest, XGBoost and SVM, with mean and standard deviation of accuracy and macro-F1. |
 | [x] **DONE** | B | In parallel, build sign-in and the two app views. Use the existing EDA and extractor. Support CSV column selection, PDF text and link annotations, and clear feedback for unreadable files or empty results. | [App](streamlit_app.py), [file extraction](src/file_extractor.py), and [tests](tests/test_file_extractor.py). |
 | [x] **DONE** | A | Tune all five models with GridSearchCV on the same training folds. Select by mean CV Macro-F1. | [Executed tuning and comparison](notebooks/train_and_test.ipynb) with 31 configurations, best parameters, and tuned CV scores. XGBoost ranked first. |
-| [x] **DONE** | A | Evaluate each tuned model once on the held-out test set and save the fitted pipelines and results. | [Saved pipelines](artifacts/models/) and [results](artifacts/results.json). XGBoost was selected; its held-out accuracy is 82.40% and macro-F1 is 82.52%. |
+| [x] **DONE** | A | Run training, tuning, final evaluation and export from one notebook. | [Executed notebook](notebooks/train_and_test.ipynb), [saved pipelines](artifacts/models/) and [results](artifacts/results.json). On the same 6,000 held-out rows, root-normalized XGBoost achieved 79.63% accuracy and 79.77% Macro-F1. |
 | [x] **DONE** | B | Preserve the query string when extracting URLs from PDF or text, including URLs with no explicit path. | [Shared text extraction](src/file_extractor.py) and [query-preservation test](tests/test_file_extractor.py). |
-| [x] **DONE** | B | Connect A's five saved pipelines and results to the app. Test model selection and predictions from URLs and files. | [App](streamlit_app.py), [trusted model runtime](src/model_runtime.py), and [runtime tests](tests/test_model_runtime.py). |
+| [x] **DONE** | B | Connect the five saved pipelines to a single scan action and show the CV winner's class first. | [App](streamlit_app.py), [batch prediction](src/model_runtime.py), and [runtime tests](tests/test_model_runtime.py). Direct URL, CSV, PDF and TXT flows verified locally. |
+| [x] **DONE** | A + B | Restore local XGBoost model loading and return SVM probabilities only when available. | [Rebuilt XGBoost artifact](artifacts/models/xgboost.joblib) and [runtime tests](tests/test_model_runtime.py). |
+| [x] **DONE** | B | Skip inputs without a usable web hostname. Show invalid rows separately and display flagged predictions as warnings. | [Runtime regression test](tests/test_model_runtime.py) and [scan UI](streamlit_app.py). |
+| [x] **DONE** | A | Normalize omitted root paths in shared extraction, regenerate the feature CSV, and rebuild the five pipelines. | [Extraction tests](tests/test_feature_extractor.py) and [runtime tests](tests/test_model_runtime.py). Equivalent root URL spellings yield identical features and predictions. |
+| [ ] | A | Investigate the remaining bias on homepage URLs. | In the original training split, 980 of 983 URLs with an omitted path and an empty query had a phishing or malware label. A training-only XGBoost comparison grouped by hostname (with an optional `www.` prefix ignored) gave 72.93% Macro-F1 before root normalization and 69.79% after it. Check performance on independent homepage URLs before making broader accuracy claims. |
 | [x] **DONE** | B | Deploy the integrated app and verify instructor access. | [Live app](https://appapppy-fuemtajyxnwj3moq95qk73.streamlit.app/), sign-in and URL prediction verified, Data and Results tab verified, and [README](README.md) updated. |
+| [ ] | B | Publish the single-scan update and verify it on the live app. | Confirm sign-in, direct URL and file scans, all five predictions, and the results tab. |
 | [ ] | A + B | Compare predictions for the same example through the app and the saved pipeline. Summarize results, limits and the choice of best model. | GitHub source with README and requirements.txt, PDF report, PowerPoint with short demo, screenshots, short video and deployed link. Rehearse the online presentation together. |
 
-Mark a row **DONE** and link its output once verified. A can evaluate the tuned models while B fixes file extraction. B connects the app after A provides the saved models and results.
+Mark a row **DONE** and link its output once verified. The single-scan update is verified locally. The next deployment check uses the updated app.

@@ -2,11 +2,8 @@
 
 import argparse
 import csv
-import argparse
-import csv
 import re
 from ipaddress import ip_address
-from pathlib import Path
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import SplitResult, quote, unquote, urlsplit
@@ -14,6 +11,7 @@ from urllib.parse import SplitResult, quote, unquote, urlsplit
 from src.data_prep import CLASSES, COLUMNS, CONTROL, SPACE
 
 
+FEATURE_SCHEMA_VERSION = 2
 _COUNT_SYMBOLS = (
     ("dot_count", "."), ("hyphen_count", "-"), ("slash_count", "/"),
     ("at_count", "@"), ("question_mark_count", "?"), ("equals_count", "="),
@@ -102,12 +100,17 @@ def extract_features(url: str) -> dict[str, int | float | None]:
     row = dict.fromkeys(FEATURE_COLUMNS)
     if not address:
         return row
+    parts = _split_address_text(address, url)
+    if parts is not None and not parts.path:
+        # A web URL with an omitted path uses the root path.
+        authority_end = len(parts.netloc)
+        address = address[:authority_end] + "/" + address[authority_end:]
+
     digits = sum("0" <= char <= "9" for char in address)
     row.update(url_length=len(address), digit_count=digits, digit_ratio=digits / len(address))
     for name, symbol in _COUNT_SYMBOLS:
         row[name] = address.count(symbol)
 
-    parts = _split_address_text(address, url)
     if parts is None:
         return row
     host = parts.hostname
@@ -118,57 +121,13 @@ def extract_features(url: str) -> dict[str, int | float | None]:
         is_ip = False
     labels = [label for label in host.split(".") if label]
     row.update(
-        hostname_length=len(host), path_length=len(parts.path), query_length=len(parts.query),
+        hostname_length=len(host), path_length=len(parts.path or "/"), query_length=len(parts.query),
         path_depth=sum(bool(segment) for segment in parts.path.split("/")),
         hostname_label_count=0 if is_ip else len(labels), host_is_ip=int(is_ip),
         host_has_punycode=int(any(label.startswith("xn--") for label in labels)),
         has_nonstandard_port=int(parts.port not in (None, 80, 443)),
     )
     return row
-
-
-def export_feature_csv(source: Path, output: Path) -> int:
-    """Export the ordered 18-feature schema alongside source URL and label."""
-    with source.open("r", encoding="utf-8-sig", newline="") as source_stream:
-        reader = csv.DictReader(source_stream)
-        if reader.fieldnames != ["url", "type"]:
-            raise ValueError("Expected CSV header url,type")
-        source_rows = list(reader)
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("w", encoding="utf-8-sig", newline="") as output_stream:
-        writer = csv.DictWriter(
-            output_stream,
-            fieldnames=["url", *FEATURE_COLUMNS, "type"],
-        )
-        writer.writeheader()
-        for source_row in source_rows:
-            url = source_row["url"]
-            writer.writerow(
-                {
-                    "url": url,
-                    **extract_features(url),
-                    "type": source_row["type"],
-                }
-            )
-    return len(source_rows)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--input",
-        type=Path,
-        default=Path("data/processed/malicious_urls_balanced_20k.csv"),
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path("data/processed/malicious_urls_balanced_20k_features.csv"),
-    )
-    args = parser.parse_args()
-    count = export_feature_csv(args.input, args.output)
-    print(f"Exported {count:,} rows to {args.output}")
 
 
 def export_features(source: Path, output: Path) -> int:
@@ -201,6 +160,10 @@ def export_features(source: Path, output: Path) -> int:
         finally:
             staged.unlink(missing_ok=True)
     return count
+
+
+# Keep the existing Python entry point on the same export path as the CLI.
+export_feature_csv = export_features
 
 
 if __name__ == "__main__":
