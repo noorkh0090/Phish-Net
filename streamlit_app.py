@@ -1,11 +1,9 @@
 from pathlib import Path
-import os
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
-from streamlit.errors import StreamlitSecretNotFoundError
 
 from src.data_prep import WORKING_SAMPLE_PATH
 from src.file_extractor import (
@@ -17,34 +15,22 @@ from src.model_runtime import load_results, predict_urls
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 
-def configured_password() -> str | None:
-    password = os.getenv("PHISH_NET_PASSWORD")
-    if password:
-        return password
-    try:
-        return st.secrets["auth"]["password"]
-    except (KeyError, StreamlitSecretNotFoundError):
-        return None
-
-
-def require_sign_in() -> bool:
-    password = configured_password()
-    if password is None:
-        st.caption("Development mode: configure `PHISH_NET_PASSWORD` or `[auth] password` for deployment.")
-        return True
-    if st.session_state.get("signed_in"):
+def show_demo_sign_in() -> bool:
+    if st.session_state.get("demo_entered"):
         return True
 
     st.title("Phish-Net")
+    st.subheader("Demo sign-in")
+    st.caption("Use any name and a made-up password to continue.")
     with st.form("sign-in"):
-        username = st.text_input("Username")
-        entered = st.text_input("Password", type="password")
-        submitted = st.form_submit_button("Sign in")
+        name = st.text_input("Name")
+        password = st.text_input("Demo password", type="password")
+        submitted = st.form_submit_button("Continue")
     if submitted:
-        if username and entered == password:
-            st.session_state["signed_in"] = True
+        if name.strip() and password.strip():
+            st.session_state["demo_entered"] = True
             st.rerun()
-        st.error("Incorrect username or password.")
+        st.error("Enter a name and a demo password.")
     return False
 
 
@@ -216,7 +202,7 @@ def data_view() -> None:
 
 
 st.set_page_config(page_title="Phish-Net", page_icon="🛡️", layout="wide")
-if not require_sign_in():
+if not show_demo_sign_in():
     st.stop()
 
 st.title("🛡️ Phish-Net")

@@ -6,7 +6,7 @@ Phish-Net is a university machine learning project for four-class URL classifica
 
 Live app: https://appapppy-fuemtajyxnwj3moq95qk73.streamlit.app/
 
-The instructor-accessible deployment uses a private app sign-in gate. The deployment password is managed only in Streamlit Community Cloud secrets and is not stored in this repository.
+The app opens with a demo sign-in. Enter any name and a made-up password to continue. Manage deployment access through Streamlit Community Cloud sharing settings.
 
 ## Local setup
 
@@ -16,15 +16,6 @@ Install Python 3.14 and uv, then run the following commands from the repository 
 uv sync --locked
 uv run --locked streamlit run streamlit_app.py
 ```
-
-Set a deployment password in Streamlit secrets:
-
-```toml
-[auth]
-password = "replace-with-a-private-password"
-```
-
-Or set `PHISH_NET_PASSWORD` in the hosting environment. Do not commit secrets or uploaded files.
 
 The training notebook and app use the expanded 40,000-row CSV with a stratified 70/30 training and test split in the notebook. See [data/README.md](data/README.md) for file paths, class counts and checksums. The [project plan](PROJECT_PLAN.md) describes the training protocol and application requirements.
 

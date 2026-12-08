@@ -40,7 +40,7 @@ Keep both tabs in `streamlit_app.py`. Each scan passes the ordered features for 
 
 | Screen | What the user can do |
 | --- | --- |
-| 1. Sign in | Use a managed sign-in gate for the team's requested private access. The hosting platform's login can serve as this screen. |
+| 1. Sign in | Enter any name and a made-up password to continue through the demo screen. Manage access to the deployed app in the hosting platform. |
 | 2. Predict | Paste a URL or upload a CSV, text-based PDF or TXT file and select Scan. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. |
 | 3. Data and results | Select the sample or upload a labeled CSV to explore size, features, target, balance and key plots. Show saved CV and test results side by side, confusion matrices, ROC/AUC and a brief explanation of the winning model's top features. Uploaded exploration data is separate from the saved experiment. |
 
@@ -74,6 +74,7 @@ Keep both tabs in `streamlit_app.py`. Each scan passes the ordered features for 
 | [x] **DONE** | A | Prepare the expanded 40,000-URL sample and connect the new dataset paths. | [Raw working sample](data/processed/malicious_urls_40k_difficulty_weighted.csv), [class counts](data/README.md#expanded-working-sample), and [training notebook](notebooks/train_and_test.ipynb). Verified 40,000 unique URLs, feature export, and a stratified 28,000/12,000 split. |
 | [x] **DONE** | A | Train and evaluate the five models on the expanded sample. | [Training notebook](notebooks/train_and_test.ipynb), [saved pipelines](artifacts/models/) and [results](artifacts/results.json). Verified the 28,000/12,000 split, model settings and feature schema. XGBoost reached 81.45% Test Macro-F1 on the expanded sample. |
 | [x] **DONE** | A | Audit all expanded-sample URLs for malformed hosts, duplicates and label conflicts. | [Audit results](data/README.md#url-and-label-audit-of-the-expanded-sample). Prepared a local 39,998-row copy and matching feature CSV. Logged 2 exclusions and 80 rows for review. |
+| [x] **DONE** | B | Replace the app password check with demo sign-in. | [App](streamlit_app.py). Verified locally that two different name and demo-password pairs open both app tabs and that empty entries show feedback. |
 | [ ] | B | Publish the single-scan update and verify it on the live app. | Confirm sign-in, direct URL and file scans, all five predictions, and the results tab. |
 | [ ] | A + B | Compare predictions for the same example through the app and the saved pipeline. Summarize results, limits and the choice of best model. | GitHub source with README and requirements.txt, PDF report, PowerPoint with short demo, screenshots, short video and deployed link. Rehearse the online presentation together. |
 
