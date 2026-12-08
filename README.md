@@ -1,6 +1,6 @@
 # Phish-Net
 
-Phish-Net is a university machine learning project for four-class URL classification. It provides a two-tab Streamlit interface for URL/file extraction and dataset exploration.
+Phish-Net is a university machine learning project for four-class URL classification. Its Streamlit app provides prediction, dataset results, and a tuning lab.
 
 ## Deployment
 

@@ -4,7 +4,7 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
-- [x] **DONE** Project setup, Streamlit entrypoint and reproducible dependencies. [Setup](README.md)
+- [x] **DONE** Project setup and Streamlit entrypoint. [Setup](README.md) The final dependency sync is tracked below.
 - [x] **DONE** Cleaned data and balanced working sample of 20,000 URLs (5,000 per class). [Data](data/README.md) and [preparation](src/data_prep.py)
 - [x] **DONE** Dataset exploration, class balance, plots and findings. The [EDA notebook](notebooks/eda.ipynb) reports IQR fences, outlier counts, and P99 for URL length by class. [Boxplot comparison](notebooks/figures/url_length_outliers.png)
 - [x] **DONE** One shared extractor returns 18 numeric features in `FEATURE_COLUMNS` order. [Code](src/feature_extractor.py) and [tests](tests/test_feature_extractor.py)
@@ -13,17 +13,21 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ```text
 Phish-Net/
-├── streamlit_app.py              # B: sign-in gate, Predict tab, Data and results tab
+├── streamlit_app.py              # B: demo sign-in, Predict, Data and results, Tuning lab
 ├── src/
 │   ├── data_prep.py              # A: clean and sample labeled URLs
 │   ├── feature_extractor.py      # A: one URL → 18 features; batch CSV export
-│   └── file_extractor.py         # B: uploaded CSV/PDF → URLs with row/page
+│   ├── file_extractor.py         # B: uploaded CSV/PDF/TXT → URLs with source locations
+│   ├── feature_importance.py     # Feature-importance plots
+│   ├── model_runtime.py          # Load saved pipelines and predict on ordered features
+│   └── tuning.py                 # Train experimental models from a labeled upload
 ├── data/
 │   ├── README.md                 # Provenance, file paths and reproduction
 │   └── processed/
 │       ├── malicious_urls_balanced_20k.csv                # Initial sample
 │       ├── malicious_urls_40k_difficulty_weighted.csv     # Current sample
-│       └── malicious_urls_40k_difficulty_weighted_features.csv  # Generated locally
+│       ├── malicious_urls_40k_difficulty_weighted_features.csv  # Generated locally
+│       └── malicious_urls_xgboost_4500_train.csv        # Adopted XGBoost training rows
 ├── notebooks/
 │   ├── eda.ipynb                 # Dataset exploration and figures
 │   └── train_and_test.ipynb               # A: training, tuning and final evaluation
@@ -41,14 +45,15 @@ Keep the Predict and Data and results tabs in `streamlit_app.py`. The Predict ta
 | Screen | What the user can do |
 | --- | --- |
 | 1. Sign in | Enter any name and a made-up password to continue through the demo screen. Manage access to the deployed app in the hosting platform. |
-| 2. Predict | Paste a URL or upload a CSV, text-based PDF or TXT file and select Scan. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. |
-| 3. Data and results | Select the sample or upload a labeled CSV to explore size, features, target, balance and key plots. Show saved CV and test results side by side, confusion matrices, ROC/AUC and a brief explanation of the winning model's top features. Uploaded exploration data is separate from the saved experiment. |
+| 2. Predict | Paste a URL or upload a CSV, text-based PDF or TXT file and select Scan. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. Open Manual feature values to enter the 18 raw features and predict with a selected saved model. |
+| 3. Data and results | Select the sample or upload a labeled CSV to preview the dataset and class balance. Show saved CV and test results side by side, the selected model's confusion matrix and ROC curves, and feature-importance charts. |
+| 4. Tuning lab | Upload a labeled CSV, select one of the five models, adjust its settings, train an experimental fit and scan URLs. |
 
 ## Team progress
 
 | Done | Owner | Task | Deliverable |
 | --- | --- | --- | --- |
-| [x] **DONE** | A | Export all unscaled features with `python -m src.feature_extractor`. Regenerate after changing feature definitions. | [Generated CSV](data/processed/malicious_urls_balanced_20k_features.csv). Verified all 20,000 source rows, labels, column order and feature values. |
+| [x] **DONE** | A | Export all unscaled features with `python -m src.feature_extractor`. Regenerate after changing feature definitions. | [Feature export instructions](data/README.md). Verified source rows, labels, column order and feature values. The expanded feature export is the current training input. |
 | [x] **DONE** | A | In `notebooks/train_and_test.ipynb`, load the exported CSV. Use `FEATURE_COLUMNS` as X and `type` as y. Keep `url` for traceability. Use a fixed stratified 70/30 split (seed 42) and the same five stratified training folds for all models. Fit imputation and scaling inside each fold. Encode categorical inputs if introduced. | [Executed baseline notebook](notebooks/train_and_test.ipynb) with a table for Naive Bayes, Decision Tree, Random Forest, XGBoost and SVM, with mean and standard deviation of accuracy and macro-F1. |
 | [x] **DONE** | B | In parallel, build sign-in and the two app views. Use the existing EDA and extractor. Support CSV column selection, PDF text and link annotations, and clear feedback for unreadable files or empty results. | [App](streamlit_app.py), [file extraction](src/file_extractor.py), and [tests](tests/test_file_extractor.py). |
 | [x] **DONE** | A | Tune all five models with GridSearchCV on the same training folds. Select by mean CV Macro-F1. | [Executed tuning and comparison](notebooks/train_and_test.ipynb) with 31 configurations, best parameters, and tuned CV scores. XGBoost ranked first. |
@@ -70,13 +75,13 @@ Keep the Predict and Data and results tabs in `streamlit_app.py`. The Predict ta
 | [x] **DONE** | A | Test the final five individual feature removals across all five classifiers. | [Experiment report](report/feature-ablation.md). All 18 individual removals have now been evaluated for XGBoost; the shared feature set was retained. |
 | [x] **DONE** | A | Measure errors on unseen homepage hosts and compare benign homepage augmentation with a same-size non-homepage control. | [Experiment report](report/feature-ablation.md). Fewer false alerts came with many more malicious misses. The audit uses disjoint hosts from the same data source. |
 | [x] **DONE** | A | Compare matched benign and malicious homepage augmentation with an interior-page control. | [Experiment report](report/feature-ablation.md#balanced-homepage-augmentation). Homepage augmentation reduced false alerts by 27 and added 39 malicious misses. Kept the original XGBoost model. |
-| [x] **DONE** | B | Deploy the integrated app and verify instructor access. | [Live app](https://appapppy-fuemtajyxnwj3moq95qk73.streamlit.app/), sign-in and URL prediction verified, Data and Results tab verified, and [README](README.md) updated. |
+| [x] **DONE** | B | Publish and document the initial deployment. | [Live link](https://appapppy-fuemtajyxnwj3moq95qk73.streamlit.app/) and [README](README.md). The initial release was verified previously; the current version and instructor access are tracked in the final-release task. |
 | [x] **DONE** | A | Prepare the expanded 40,000-URL sample and connect the new dataset paths. | [Raw working sample](data/processed/malicious_urls_40k_difficulty_weighted.csv), [class counts](data/README.md#expanded-working-sample), and [training notebook](notebooks/train_and_test.ipynb). Verified 40,000 unique URLs, feature export, and a stratified 28,000/12,000 split. |
 | [x] **DONE** | A | Train and evaluate the five models on the expanded sample. | [Training notebook](notebooks/train_and_test.ipynb), [saved pipelines](artifacts/models/) and [results](artifacts/results.json). Verified the 28,000/12,000 split, model settings and feature schema. XGBoost reached 81.45% Test Macro-F1 on the expanded sample. |
 | [x] **DONE** | A | Audit all expanded-sample URLs for malformed hosts, duplicates and label conflicts. | [Audit results](data/README.md#url-and-label-audit-of-the-expanded-sample). Prepared a local 39,998-row copy and matching feature CSV. Logged 2 exclusions and 80 rows for review. |
 | [x] **DONE** | B | Replace the app password check with demo sign-in. | [App](streamlit_app.py). Verified locally that two different name and demo-password pairs open both app tabs and that empty entries show feedback. |
 | [x] **DONE** | A + B | Show two horizontal feature importance charts per model with an explanation underneath. | [Notebook](notebooks/train_and_test.ipynb), [comparison figure](report/feature-importance.png), and [app](streamlit_app.py). Show built-in importance for the tree models and training permutation importance for Gaussian Naive Bayes and RBF SVM on the left. Show held-out test permutation importance on the right for all five models. |
-| [ ] | B | Publish the single-scan update and verify it on the live app. | Confirm sign-in, direct URL and file scans, all five predictions, and the results tab. |
+| [ ] | B | Publish the final version and verify access from the instructor's side. | Push the latest source, fixed training CSV and saved artifacts. Verify sign-in, URL/file prediction, and results at the shared link. |
 | [x] **DONE** | A | Compare saved XGBoost with numeric and character n-gram logistic regression on an external exam. | [Experiment report](report/feature-ablation.md#external-exam-with-url-character-n-grams). Used 100 benign homepages and 100 phishing URLs on distinct unseen hosts. False alerts fell from 88 to 75, while missed phishing alerts rose from 31 to 40. The comparison model missed the success criterion. |
 | [x] **DONE** | A | Check whether increasing XGBoost from 200 to 300 or 400 trees improves validation results. | [Tree-count comparison](report/feature-ablation.md#xgboost-tree-count). Both increases raised missed phishing alerts on unseen validation hosts. Kept 200 trees. |
 | [x] **DONE** | B | Add a manual hyperparameter lab for the five classifiers with user-supplied training data. | [Tuning lab](streamlit_app.py) and [training logic](src/tuning.py). Includes all notebook grid parameters, additional controls, a stratified 70/30 upload split, and a quick mode capped at 5,000 training rows. Verified fitting and scanning all five classifiers using uploaded data, replacing uploads, and rendering only the active tab. |
@@ -84,6 +89,27 @@ Keep the Predict and Data and results tabs in `streamlit_app.py`. The Predict ta
 | [x] **DONE** | A | Sweep ten values each for ten XGBoost hyperparameters on the balanced sample. | [Sensitivity chart](report/xgboost-hyperparameter-sensitivity.png) and [held-out comparison](report/feature-ablation.md#xgboost-sweep-across-ten-hyperparameters). The winner by CV reached 79.13% Macro-F1. Its held-out Macro-F1 was 79.67%, compared with 79.83% for the baseline. |
 | [x] **DONE** | A | Compare the ten XGBoost sweep winners with the saved app model on unseen hosts and PDF examples. | [Comparison report](report/feature-ablation.md#external-comparison-of-the-xgboost-sweep-winners). Tested 1,200 labeled URLs on distinct hosts and 16 qualitative PDF examples. The current app had the highest combined Macro-F1. |
 | [x] **DONE** | A | Compare XGBoost with and without all raw-length IQR outliers in training. | [Full experiment results](report/feature-ablation.md#xgboost-with-url-length-iqr-outliers-removed-from-training). Removing 1,663 training URLs reduced held-out Macro-F1 from 81.45% to 78.42% and increased missed phishing alerts from 419 to 581. |
-| [ ] | A + B | Compare predictions for the same example through the app and the saved pipeline. Summarize results, limits and the choice of best model. | GitHub source with README and requirements.txt, PDF report, PowerPoint with short demo, screenshots, short video and deployed link. Rehearse the online presentation together. |
+| [x] **DONE** | A | Compare the current XGBoost with 12.5% IQR outliers and a matched same-class regular replacement control. | [Experiment report](report/feature-ablation.md#xgboost-with-125-url-length-iqr-outliers-in-training). Replaced 1,837 training URLs per arm. The enriched fit improved flagged-subset Macro-F1 from 79.99% to 85.84%; the baseline retained the best overall Macro-F1 and fewest phishing misses. |
+| [x] **DONE** | A | Compare XGBoost at a 17.5% outlier training target with the 12.5% target and the current baseline. | [Three-way comparison](report/feature-ablation.md#follow-up-with-a-175-training-target). Test Macro-F1 was 80.83% at 17.5%, 81.29% at 12.5%, and 81.45% for the baseline. |
+| [x] **DONE** | A | Compare lower outlier training targets of 7.5% and 10% against the existing XGBoost runs. | [Five-way comparison](report/feature-ablation.md#follow-up-with-75-and-10-training-targets). The 10% fit prevented 14 benign-homepage false alerts and missed seven additional phishing URLs versus baseline. |
+| [x] **DONE** | A | Measure the exploratory 25% and 37.5% outlier targets for XGBoost. | [High-dose comparison](report/feature-ablation.md#exploratory-runs-at-25-and-375). Both targets reduced missed phishing alerts and increased overall benign false alerts. The 37.5% final fit used up to four URLs per new host. |
+| [x] **DONE** | A | Compare the 11.25% midpoint outlier target with the 10% and 12.5% targets. | [Midpoint comparison](report/feature-ablation.md#midpoint-run-at-1125). The midpoint prevented four homepage false alerts and two phishing misses on the reused test split, with lower CV Macro-F1 than the baseline. |
+| [x] **DONE** | A | Adopt the 4,500-equivalent XGBoost training composition. | [Fixed training CSV](data/processed/malicious_urls_xgboost_4500_train.csv), [training notebook](notebooks/train_and_test.ipynb), and [saved metrics](artifacts/results.json). Uses 3,150 IQR outliers among 28,000 training rows, with 1,487 same-class replacements and the existing 12,000-row holdout. |
+| [x] **DONE** | A + B | Verify local app predictions against the saved pipelines. | Streamlit app test verified sign-in and matching predictions for all five models through direct URL, CSV, TXT and PDF. The results tab loaded the adopted XGBoost score. The unit suite passed all 40 tests. |
 
-Mark a row **DONE** and link its output once verified. The single-scan update is verified locally. The next deployment check uses the updated app.
+## Course submission checklist
+
+The technical submission uses the five saved pipelines, the 70/30 split with seed 42, fold-local preprocessing, five-fold stratified validation, and the best settings from tuning. The [training notebook](notebooks/train_and_test.ipynb) contains the validation summary, test accuracy, precision, recall, Macro-F1, confusion matrices, and ROC/AUC. The [EDA notebook](notebooks/eda.ipynb) describes the data and class balance. The 18 model inputs are numeric; the notebook also encodes the four target labels.
+
+| Done | Owner | Requirement | Evidence or remaining work |
+| --- | --- | --- | --- |
+| [x] **DONE** | A + B | GitHub repository and local run instructions | Repository and [README](README.md). Publishing the current revision is tracked above. |
+| [ ] | B | Synchronize dependency pins before submission | [requirements.txt](requirements.txt) and [uv.lock](uv.lock) exist. The audit found 22 version pins in the requirements export that differ from the lockfile. Verify the intended resolution, regenerate the export with uv, and test a clean environment. |
+| [x] **DONE** | B | Show the ROC curve in the web app | [Data and results](streamlit_app.py) displays four held-out ROC curves and Macro-AUC below the selected confusion matrix. Verified the plots for all five saved models locally. |
+| [x] **DONE** | B | Enter feature values manually and predict | [Predict](streamlit_app.py) includes an optional Manual feature values form with all 18 inputs. Verified its predictions against the saved pipelines for all five algorithms. |
+| [ ] | A | Submit the PDF report | Assemble the dataset, preprocessing, split, CV, best parameters, final scores, model choice and feature explanation from the notebooks and [experiment report](report/feature-ablation.md). |
+| [ ] | A + B | Submit the PowerPoint and short demo | Cover the problem, objective, solution, results and a demonstration of the final app. |
+| [ ] | B | Capture application screenshots and record a short video | Use the final build and include the shared deployment link in the submission. |
+| [ ] | A + B | Prepare for the online presentation | Rehearse and present together using the PowerPoint. |
+
+Mark a row **DONE** and link its output once verified. The local scan parity check and final deployment are separate checkpoints.

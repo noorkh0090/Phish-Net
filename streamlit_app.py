@@ -11,7 +11,8 @@ from src.feature_importance import importance_pairs, plot_importance
 from src.file_extractor import (
     ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text,
 )
-from src.model_runtime import load_results, predict_fitted_urls, predict_urls
+from src.feature_extractor import FEATURE_COLUMNS, extract_features
+from src.model_runtime import load_results, predict_fitted_urls, predict_manual, predict_urls
 from src.tuning import FAST_TRAIN_ROWS, PARAMETERS, Choice, fit_experiment, training_features, training_rows
 
 
@@ -113,6 +114,53 @@ def prediction_view() -> None:
             details = pd.DataFrame({"URL": [item.url for item in items],
                                     "Source": [item.source for item in items], **predictions})
         st.dataframe(details, hide_index=True)
+
+
+def manual_prediction_view() -> None:
+    panel = st.expander("Manual feature values", on_change="rerun", key="manual-panel")
+    if not panel.open:
+        return
+
+    with panel:
+        try:
+            saved = load_results(PROJECT_ROOT)
+        except (OSError, ValueError, KeyError) as error:
+            st.error(f"Saved models unavailable: {error}")
+            return
+
+        st.caption("Enter raw feature values. The saved pipeline applies preprocessing.")
+        models = [row["model"] for row in saved["models"]]
+        defaults = extract_features("https://example.test/items?count=2")
+        values = {}
+        with st.form("manual-prediction"):
+            model_name = st.selectbox("Saved model", models, index=models.index(saved["selected_model"]),
+                                      key="manual-model")
+            columns = st.columns(3)
+            for index, name in enumerate(FEATURE_COLUMNS):
+                with columns[index % len(columns)]:
+                    key = f"manual-{name}"
+                    if name == "digit_ratio":
+                        values[name] = st.number_input(name, min_value=0.0, max_value=1.0,
+                                                       value=float(defaults[name]), step=0.001,
+                                                       format="%.4f", key=key)
+                    elif name.startswith(("host_is_", "host_has_", "has_")):
+                        values[name] = int(st.checkbox(name, value=bool(defaults[name]), key=key))
+                    else:
+                        values[name] = st.number_input(name, min_value=0, value=int(defaults[name]),
+                                                       step=1, key=key)
+            submit = st.form_submit_button("Predict from values", key="manual-predict", type="primary")
+
+        if submit:
+            try:
+                predicted, _ = predict_manual(PROJECT_ROOT, model_name, values)
+            except (OSError, ValueError, KeyError, RuntimeError) as error:
+                st.error(f"The prediction could not complete: {error}")
+                return
+            if predicted == "benign":
+                st.info(f"Predicted class: {predicted}")
+            else:
+                st.warning(f"Predicted class: {predicted}")
+            st.caption(f"Prediction from {model_name}.")
 
 
 def reset_lab_upload() -> None:
@@ -235,6 +283,25 @@ def feature_importance_view(saved: dict) -> None:
                            file_name=figure_path.name, mime="image/png", on_click="ignore")
 
 
+def roc_view(model_name: str, test: dict, class_order: list[str]) -> None:
+    st.subheader("ROC curves")
+    curves = test.get("roc_curves_ovr")
+    if not curves or any(label not in curves for label in class_order):
+        st.info("ROC curves are unavailable in this results export. Run the evaluation and export cells in the training notebook.")
+        return
+
+    fig, axis = plt.subplots(figsize=(7, 4), layout="constrained")
+    for label in class_order:
+        curve = curves[label]
+        axis.plot(curve["fpr"], curve["tpr"], label=f"{label} (AUC {curve['auc']:.3f})")
+    axis.plot([0, 1], [0, 1], color="0.5", linestyle=":", label="Random ranking")
+    axis.set(xlim=(0, 1), ylim=(0, 1.02), xlabel="False positive rate", ylabel="True positive rate",
+             title=f"{model_name} · Macro-AUC {test['roc_auc_ovr_macro']:.3f}")
+    axis.legend(loc="lower right")
+    st.pyplot(fig, alt=f"Held-out one-vs-rest ROC curves for {model_name}")
+    plt.close(fig)
+
+
 def data_view() -> None:
     st.subheader("Data and results")
     source = st.radio("Dataset", ["Sample", "Upload labeled CSV"], horizontal=True)
@@ -295,9 +362,10 @@ def data_view() -> None:
     )
 
     model_name = st.selectbox(
-        "Confusion matrix",
+        "Model for confusion matrix and ROC curves",
         [row["model"] for row in saved["models"]],
         index=[row["model"] for row in saved["models"]].index(saved["selected_model"]),
+        key="evaluation-model",
     )
     selected = next(row for row in saved["models"] if row["model"] == model_name)
     matrix = np.asarray(selected["test"]["confusion_matrix"])
@@ -314,8 +382,10 @@ def data_view() -> None:
             axis.text(column_index, row_index, str(matrix[row_index, column_index]),
                       ha="center", va="center")
     fig.colorbar(image, ax=axis)
-    st.pyplot(fig)
+    st.pyplot(fig, alt=f"Held-out confusion matrix for {model_name}")
+    plt.close(fig)
 
+    roc_view(model_name, selected["test"], saved["class_order"])
     feature_importance_view(saved)
 
 
@@ -330,6 +400,7 @@ predict_tab, data_tab, tuning_tab = st.tabs(
 if predict_tab.open:
     with predict_tab:
         prediction_view()
+        manual_prediction_view()
 if data_tab.open:
     with data_tab:
         data_view()

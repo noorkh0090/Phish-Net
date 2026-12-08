@@ -1,5 +1,7 @@
 # Feature removal experiments
 
+In the adopted XGBoost model, `equals_count` has the highest built-in gain: it counts the equals signs in a URL, including those used to assign query-parameter values. `path_length` has the largest held-out permutation effect: shuffling the length of the URL path reduced Macro-F1 by 10.87 percentage points on the shared 1,200-row test sample. These measures describe split behavior during training and predictive reliance on the test sample, respectively.
+
 The [feature importance comparison](feature-importance.png) shows two charts and a short explanation for each classifier. The left chart shows built-in importance for XGBoost, Decision Tree, and Random Forest, or permutation importance on 1,200 training URLs for Gaussian Naive Bayes and RBF SVM. Each right chart shows the mean drop in Macro-F1 in percentage points after shuffling one feature on the same stratified sample of 1,200 held-out URLs, with five repetitions. Each chart shows all 18 features.
 
 We evaluated all eighteen URL features by removing one feature at a time from XGBoost. Each experiment used the same five stratified validation folds within the 14,000 training URLs, the same fixed hyperparameters, and the same fold-local imputation and scaling. The 6,000 held-out test URLs were reserved. Macro-F1 is the mean across folds. Error counts are pooled across the validation predictions, with each URL counted once.
@@ -357,3 +359,137 @@ Confusion matrices in class order benign, defacement, phishing, and malware, wit
 | Malware | 109, 32, 165, 2,024 | 202, 86, 147, 1,895 |
 
 The comparison ran as an inline script with the project interpreter `.venv\Scripts\python.exe -u -`. It fit ten CV pipelines and two final pipelines and scored the saved app model for the baseline equivalence check.
+
+## XGBoost with 12.5% URL-length IQR outliers in training
+
+We applied the proposed 5,000/40,000 ratio (12.5%) to each training partition: 2,800 of 22,400 rows per CV fit and 3,500 of 28,000 rows in the final fit. We computed raw-length IQR fences by class on the original fitting rows, then froze those fences for selecting and evaluating replacements. The 70/30 split, five validation folds, seed 42, 18 features, and saved XGBoost settings were the same as in the preceding experiment. The fitted baseline agreed with all 12,000 saved-model class predictions.
+
+We drew replacement URLs from the cleaned full corpus and excluded all URLs and normalized hosts in the original 40,000-row sample. Each added URL came from a distinct new host. We allocated additions to the classes with the fewest outliers until those classes exhausted their eligible host pools, then continued with the other classes. Replacements always had the same label as the removed row. The matched control removed the same in-fence rows and replaced them with other in-fence URLs of the same class.
+
+| Class | Training rows per arm | Original outliers | Outlier replacements | Outliers after enrichment | Eligible distinct outlier hosts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Benign | 8,770 | 337 | 968 | 1,305 | 3,936 |
+| Defacement | 6,353 | 202 | 11 | 213 | 11 |
+| Malware | 5,436 | 461 | 217 | 678 | 217 |
+| Phishing | 7,441 | 663 | 641 | 1,304 | 2,153 |
+| **Total** | **28,000** | **1,663** | **1,837** | **3,500** | |
+
+The two replacement arms removed the same 1,837 ordinary examples, including 94 benign and 190 phishing homepages. The 12,000 test rows were scored as supplied, including 726 outside the training fences.
+
+| Metric | Current baseline | Regular replacements | 12.5% outliers |
+| --- | ---: | ---: | ---: |
+| CV accuracy, mean ± SD | 80.06% ± 0.67 pp | 79.87% ± 0.39 pp | 79.81% ± 0.64 pp |
+| CV Macro-F1, mean ± SD | 81.29% ± 0.64 pp | 81.11% ± 0.38 pp | 81.02% ± 0.60 pp |
+| CV Macro ROC-AUC OvR, mean | 0.9500 | 0.9496 | 0.9491 |
+| Test accuracy | 80.23% | 80.04% | 80.07% |
+| Test Macro-F1 | 81.45% | 81.24% | 81.29% |
+| Test Macro ROC-AUC OvR | 0.9524 | 0.9521 | 0.9511 |
+| False alerts / 3,759 benign | 989 | 898 | 999 |
+| False alerts / 427 benign homepages | 358 | 295 | 336 |
+| Misses / 3,189 phishing | 419 | 503 | 431 |
+| Misses / 8,241 harmful URLs | 769 | 886 | 772 |
+
+| Fold | Matched replacements | Baseline Macro-F1 | Regular replacement Macro-F1 | Enriched Macro-F1 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1,447 | 81.27% | 81.37% | 81.16% |
+| 2 | 1,460 | 80.25% | 80.49% | 80.09% |
+| 3 | 1,505 | 81.88% | 81.35% | 81.43% |
+| 4 | 1,436 | 82.04% | 81.49% | 81.79% |
+| 5 | 1,450 | 81.03% | 80.84% | 80.65% |
+
+| Test group | Metric | Current baseline | Regular replacements | 12.5% outliers |
+| --- | --- | ---: | ---: | ---: |
+| Outside IQR fences (726) | Macro-F1 | 79.99% | 81.36% | 85.84% |
+| Outside IQR fences | Benign false alerts | 36 | 30 | 9 |
+| Outside IQR fences | Missed phishing | 50 | 43 | 46 |
+| Inside IQR fences (11,274) | Macro-F1 | 81.54% | 81.23% | 81.01% |
+| Inside IQR fences | Benign false alerts | 953 | 868 | 990 |
+| Inside IQR fences | Missed phishing | 369 | 460 | 385 |
+
+| Test class | Baseline F1 | Regular replacement F1 | Enriched F1 |
+| --- | ---: | ---: | ---: |
+| Benign | 75.91% | 76.23% | 75.71% |
+| Defacement | 84.06% | 83.62% | 83.92% |
+| Phishing | 74.72% | 74.11% | 74.31% |
+| Malware | 91.09% | 91.01% | 91.21% |
+
+Enrichment corrected 259 baseline errors and introduced 278 new ones. It improved performance on unusual lengths and reduced benign-homepage false alerts by 22, while missing 12 more phishing URLs overall. Regular replacements reduced benign-homepage false alerts by 63 and missed 84 more phishing URLs overall. The original baseline had the highest overall Macro-F1 on both validation and test and missed the fewest phishing URLs.
+
+The comparison ran as an inline script with `.venv\Scripts\python.exe -u -` and completed 15 CV fits and three final fits.
+
+### Follow-up with a 17.5% training target
+
+We repeated the same protocol at 7,000/40,000 (17.5%): 3,920 flagged URLs in each 22,400-row fold fit and 4,900 in the final 28,000-row fit. The final enrichment replaced 3,237 in-fence URLs with outliers from new hosts. All labels stayed fixed within each replacement. Additions were 1,668 benign, 11 defacement, 1,341 phishing, and 217 malware. The defacement and malware pools reached the same distinct-host limits as the 12.5% run.
+
+| Metric | Current baseline | 12.5% outliers | 17.5% outliers |
+| --- | ---: | ---: | ---: |
+| CV Macro-F1, mean ± SD | 81.29% ± 0.64 pp | 81.02% ± 0.60 pp | 80.80% ± 0.69 pp |
+| Test accuracy | 80.23% | 80.07% | 79.62% |
+| Test Macro-F1 | 81.45% | 81.29% | 80.83% |
+| Test Macro ROC-AUC OvR | 0.9524 | 0.9511 | 0.9497 |
+| Macro-F1 outside IQR fences (726 URLs) | 79.99% | 85.84% | 85.28% |
+| Macro-F1 inside IQR fences (11,274 URLs) | 81.54% | 81.01% | 80.57% |
+| False alerts / 3,759 benign | 989 | 999 | 1,028 |
+| False alerts / 427 benign homepages | 358 | 336 | 349 |
+| Missed phishing / 3,189 phishing | 419 | 431 | 431 |
+| Missed harmful URLs / 8,241 harmful | 769 | 772 | 761 |
+
+At 17.5%, the classifier missed 40 phishing URLs outside the fences versus 46 at 12.5%, and 391 inside the fences versus 385 at 12.5%. The six additional catches in one group were offset by six additional misses in the other. The 17.5% matched control replaced the same rows with in-fence URLs and reached 81.01% test Macro-F1, with 321 benign-homepage false alerts and 495 missed phishing URLs. The baseline reproduced all saved-model class predictions on the test partition.
+
+### Follow-up with 7.5% and 10% training targets
+
+We repeated the same protocol at the equivalent of 3,000 and 4,000 outliers per 40,000 URLs. These doses correspond to 2,100 and 2,800 outliers in the 28,000-row fit. Each replacement used a distinct new host and replaced an in-fence row of the same class. The 7.5% run added 275 benign, 11 defacement, 0 phishing, and 151 malware outliers. The 10% run added 618 benign, 11 defacement, 291 phishing, and 217 malware outliers. The experiment reused the validation folds and the same untouched 12,000 test rows.
+
+| Metric | Current baseline | 7.5% outliers | 10% outliers | 12.5% outliers | 17.5% outliers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Outliers in training | 1,663 | 2,100 | 2,800 | 3,500 | 4,900 |
+| CV Macro-F1 | 81.29% | 81.17% | 81.11% | 81.02% | 80.80% |
+| Test Macro-F1 | 81.45% | 81.31% | 81.25% | 81.29% | 80.83% |
+| Test Macro-F1 outside IQR fences | 79.99% | 81.48% | 85.23% | 85.84% | 85.28% |
+| False alerts on benign homepages | 358 | 359 | 344 | 336 | 349 |
+| Missed phishing alerts | 419 | 439 | 426 | 431 | 431 |
+
+The 7.5% and 10% runs reached 80.08% and 80.04% test accuracy, and 0.9518 and 0.9515 test Macro ROC-AUC OvR. Their matched in-fence controls reached 81.38% and 81.51% test Macro-F1, with 347 and 323 homepage false alerts and 450 and 462 missed phishing alerts, respectively. Among enrichment variants that lowered homepage false alerts, 10% added the fewest phishing misses. The original configuration retained the fewest phishing misses overall and the highest Macro-F1 of the outlier-enrichment runs. The 25% target was outside these experiments.
+
+### Exploratory runs at 25% and 37.5%
+
+We applied the 10,000/40,000 and 15,000/40,000 ratios to the same 28,000 training rows, reaching 7,000 and 10,500 outliers under fixed training fences. Replacements preserved class counts. The 25% arm added 5,337 URLs with one per new host. The 37.5% arm needed up to two URLs per host in the CV folds and four per host in the final fit. These were the smallest feasible caps. The final 8,837 additions in that arm represented 6,034 distinct new hosts. Its results reflect the higher outlier share and the host reuse needed to reach it.
+
+| Additions by class | 25% outliers | 37.5% outliers |
+| --- | ---: | ---: |
+| Benign | 3,003 | 5,404 |
+| Defacement | 11 | 24 |
+| Phishing | 2,106 | 3,170 |
+| Malware | 217 | 239 |
+
+| Metric | Current baseline | 25% outliers | 37.5% outliers |
+| --- | ---: | ---: | ---: |
+| CV Macro-F1, mean ± SD | 81.29% ± 0.64 pp | 80.06% ± 0.53 pp | 78.12% ± 0.77 pp |
+| Test accuracy | 80.23% | 79.09% | 76.89% |
+| Test Macro-F1 | 81.45% | 80.26% | 77.93% |
+| Test Macro ROC-AUC OvR | 0.9524 | 0.9483 | 0.9430 |
+| Test Macro-F1 outside IQR fences | 79.99% | 86.94% | 87.83% |
+| Test Macro-F1 inside IQR fences | 81.54% | 79.86% | 77.34% |
+| False alerts / 3,759 benign | 989 | 1,130 | 1,509 |
+| False alerts / 427 benign homepages | 358 | 355 | 413 |
+| Missed phishing / 3,189 phishing | 419 | 395 | 268 |
+| Missed harmful URLs / 8,241 harmful URLs | 769 | 682 | 454 |
+
+The matched in-fence controls scored 80.85% and 80.44% test Macro-F1 at the same replacement sizes. Their homepage false alerts were 253 and 159, and their missed phishing alerts were 610 and 741, respectively. Both enrichment doses improved the outlier subgroup and reduced missed phishing alerts relative to the original baseline. Both produced more false alerts across all benign URLs. In both runs, the baseline predictions matched the saved app model on all 12,000 test URLs.
+
+### Midpoint run at 11.25%
+
+The 4,500/40,000 target corresponds to 3,150 outliers in the 28,000-row final fit. We followed the same fold-local IQR rules and replaced 1,487 in-fence training URLs with outliers of the same class, one per new host. The additions were 793 benign, 11 defacement, 466 phishing, and 217 malware. The baseline again reproduced the app's predictions exactly on the 12,000 test URLs.
+
+| Metric | Current baseline | 10% outliers | 11.25% outliers | 12.5% outliers |
+| --- | ---: | ---: | ---: | ---: |
+| CV Macro-F1 | 81.29% | 81.11% | 81.06% | 81.02% |
+| Test Macro-F1 | 81.45% | 81.25% | 81.48% | 81.29% |
+| Test Macro-F1 outside IQR | 79.99% | 85.23% | 86.00% | 85.84% |
+| Test false alerts on all benign URLs | 989 | 985 | 991 | 999 |
+| Test false alerts on benign homepages | 358 | 344 | 354 | 336 |
+| Test missed phishing alerts | 419 | 426 | 417 | 431 |
+
+The midpoint test accuracy was 80.26% and Macro ROC-AUC OvR was 0.9518. It corrected 227 baseline errors and introduced 223 new ones. Its matched in-fence control reached 81.49% test Macro-F1, with 321 homepage false alerts and 477 missed phishing URLs. The midpoint met the two target error criteria on the reused test split by narrow margins. The baseline scored higher across CV folds. Treat the midpoint as a candidate for a fresh external evaluation.
+
+The team chose the 4,500-equivalent fit for the app. The [fixed training CSV](../data/processed/malicious_urls_xgboost_4500_train.csv) stores the exact 28,000 training rows in fit order. The [training notebook](../notebooks/train_and_test.ipynb) reads these rows for XGBoost and uses the original holdout for evaluation. The [saved metrics](../artifacts/results.json) use five-fold CV on the fixed CSV; the fold-local replacement results above describe the original experiment.

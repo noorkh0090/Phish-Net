@@ -13,6 +13,8 @@ Use the balanced sample for the initial experiments. It contains 5000 URLs per c
 
 The 40,000-row working sample can travel with the repository. Keep the original source and full cleaned files locally by default. For full-data work, transfer the full cleaned CSV to the path above and verify its SHA-256. Keep URLs as inert text.
 
+The [fixed XGBoost training CSV](processed/malicious_urls_xgboost_4500_train.csv) contains the adopted 28,000 training rows in fit order. It preserves the original training class counts and includes 3,150 IQR outliers. The training notebook still evaluates XGBoost on the original 12,000 held-out URLs.
+
 ## Expanded working sample
 
 The first 20,000 rows preserve the original balanced sample in order. The final 20,000 come from the full cleaned source after excluding URLs already in the original sample. The four additions were sampled without replacement using pandas `sample(random_state=42)` independently per class, then appended in the order shown below. The quotas use the normalized error counts from the previous XGBoost test.

@@ -4,6 +4,7 @@
 /data/processed/*
 !/data/processed/malicious_urls_balanced_20k.csv
 !/data/processed/malicious_urls_40k_difficulty_weighted.csv
+!/data/processed/malicious_urls_xgboost_4500_train.csv
 /data/raw/
 
 # Byte-compiled / optimized / DLL files
