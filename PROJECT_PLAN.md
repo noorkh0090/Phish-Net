@@ -45,7 +45,7 @@ Keep the Predict and Data and results tabs in `streamlit_app.py`. The Predict ta
 | Screen | What the user can do |
 | --- | --- |
 | 1. Sign in | Enter any name and a made-up password to continue through the demo screen. Manage access to the deployed app in the hosting platform. |
-| 2. Predict | Paste a URL or upload a CSV, text-based PDF or TXT file and select Scan. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. Open Manual feature values to enter the 18 raw features and predict with a selected saved model. |
+| 2. Predict | Paste a URL or upload a CSV, text-based PDF or TXT file and select Scan. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. |
 | 3. Data and results | Select the sample or upload a labeled CSV to preview the dataset and class balance. Show saved CV and test results side by side, the selected model's confusion matrix and ROC curves, and feature-importance charts. |
 | 4. Tuning lab | Upload a labeled CSV, select one of the five models, adjust its settings, train an experimental fit and scan URLs. |
 
@@ -104,9 +104,8 @@ The technical submission uses the five saved pipelines, the 70/30 split with see
 | Done | Owner | Requirement | Evidence or remaining work |
 | --- | --- | --- | --- |
 | [x] **DONE** | A + B | GitHub repository and local run instructions | Repository and [README](README.md). Publishing the current revision is tracked above. |
-| [ ] | B | Synchronize dependency pins before submission | [requirements.txt](requirements.txt) and [uv.lock](uv.lock) exist. The audit found 22 version pins in the requirements export that differ from the lockfile. Verify the intended resolution, regenerate the export with uv, and test a clean environment. |
+| [x] **DONE** | B | Synchronize dependency pins before submission | Exported [requirements.txt](requirements.txt) from the verified [uv.lock](uv.lock). A clean Python 3.14 install passed all 40 tests and a Streamlit smoke test covering sign-in, URL prediction, and ROC display. |
 | [x] **DONE** | B | Show the ROC curve in the web app | [Data and results](streamlit_app.py) displays four held-out ROC curves and Macro-AUC below the selected confusion matrix. Verified the plots for all five saved models locally. |
-| [x] **DONE** | B | Enter feature values manually and predict | [Predict](streamlit_app.py) includes an optional Manual feature values form with all 18 inputs. Verified its predictions against the saved pipelines for all five algorithms. |
 | [ ] | A | Submit the PDF report | Assemble the dataset, preprocessing, split, CV, best parameters, final scores, model choice and feature explanation from the notebooks and [experiment report](report/feature-ablation.md). |
 | [ ] | A + B | Submit the PowerPoint and short demo | Cover the problem, objective, solution, results and a demonstration of the final app. |
 | [ ] | B | Capture application screenshots and record a short video | Use the final build and include the shared deployment link in the submission. |
