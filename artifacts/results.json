@@ -397,23 +397,516 @@
     }
   ],
   "winner_feature_importance": {
-    "equals_count": 0.2258904129266739,
-    "hostname_label_count": 0.15259458124637604,
-    "dot_count": 0.09104273468255997,
-    "slash_count": 0.07027339190244675,
-    "digit_ratio": 0.05790356919169426,
-    "question_mark_count": 0.05663859471678734,
-    "digit_count": 0.049492333084344864,
-    "hyphen_count": 0.042924270033836365,
-    "path_depth": 0.040896158665418625,
+    "url_length": 0.02494591847062111,
+    "hostname_length": 0.025704436004161835,
     "path_length": 0.040376678109169006,
     "query_length": 0.03201696276664734,
-    "percent_count": 0.03180583938956261,
+    "digit_count": 0.049492333084344864,
+    "digit_ratio": 0.05790356919169426,
+    "dot_count": 0.09104273468255997,
+    "hyphen_count": 0.042924270033836365,
+    "slash_count": 0.07027339190244675,
     "at_count": 0.03155660256743431,
-    "hostname_length": 0.025704436004161835,
-    "url_length": 0.02494591847062111,
-    "has_nonstandard_port": 0.02279477007687092,
+    "question_mark_count": 0.05663859471678734,
+    "equals_count": 0.2258904129266739,
+    "percent_count": 0.03180583938956261,
+    "path_depth": 0.040896158665418625,
+    "hostname_label_count": 0.15259458124637604,
+    "host_is_ip": 0.0,
     "host_has_punycode": 0.003142636502161622,
-    "host_is_ip": 0.0
+    "has_nonstandard_port": 0.02279477007687092
+  },
+  "training_feature_importance": {
+    "Gaussian Naive Bayes": {
+      "method": "training_permutation",
+      "values": {
+        "url_length": 2.585372385258634,
+        "hostname_length": 1.3880663940914562,
+        "path_length": -0.013611291092479048,
+        "query_length": 1.599780622446173,
+        "digit_count": -0.3535365210605168,
+        "digit_ratio": 2.3683158899753654,
+        "dot_count": 3.7063357665495746,
+        "hyphen_count": 0.40701267609065783,
+        "slash_count": -0.3376315458596879,
+        "at_count": 0.16374702438448185,
+        "question_mark_count": 2.455586370284386,
+        "equals_count": 2.4984948278769092,
+        "percent_count": -0.02045390507202427,
+        "path_depth": 0.10901943755700304,
+        "hostname_label_count": 0.42627972255928515,
+        "host_is_ip": 3.642280665040615,
+        "host_has_punycode": 0.0,
+        "has_nonstandard_port": 1.5260187234518863
+      }
+    },
+    "Decision Tree": {
+      "method": "impurity",
+      "values": {
+        "url_length": 0.08433331464785071,
+        "hostname_length": 0.09117805302503325,
+        "path_length": 0.12141017497515529,
+        "query_length": 0.03005810649206534,
+        "digit_count": 0.03729542199524432,
+        "digit_ratio": 0.09212896287129393,
+        "dot_count": 0.03173836638358189,
+        "hyphen_count": 0.058234599194432426,
+        "slash_count": 0.06771806779862531,
+        "at_count": 0.0013201491376496062,
+        "question_mark_count": 0.0015536505680646849,
+        "equals_count": 0.11393613428729452,
+        "percent_count": 0.01250574080396197,
+        "path_depth": 0.033323009331951536,
+        "hostname_label_count": 0.0743726789798646,
+        "host_is_ip": 0.14873732057187164,
+        "host_has_punycode": 0.0001562489360591276,
+        "has_nonstandard_port": 0.0
+      }
+    },
+    "Random Forest": {
+      "method": "impurity",
+      "values": {
+        "url_length": 0.09738528301088566,
+        "hostname_length": 0.08891778666997906,
+        "path_length": 0.10382943632842842,
+        "query_length": 0.04994790923869804,
+        "digit_count": 0.06610457265252333,
+        "digit_ratio": 0.11250117375007411,
+        "dot_count": 0.06680563128757681,
+        "hyphen_count": 0.05436374791158711,
+        "slash_count": 0.06028390032106306,
+        "at_count": 0.0010926441040120553,
+        "question_mark_count": 0.023915432422044608,
+        "equals_count": 0.05891951774525828,
+        "percent_count": 0.006971590003710628,
+        "path_depth": 0.04880993765217998,
+        "hostname_label_count": 0.10709053590547471,
+        "host_is_ip": 0.05064219242798901,
+        "host_has_punycode": 2.0687927616460624e-05,
+        "has_nonstandard_port": 0.0023980206408986764
+      }
+    },
+    "XGBoost": {
+      "method": "gain",
+      "values": {
+        "url_length": 0.02494591847062111,
+        "hostname_length": 0.025704436004161835,
+        "path_length": 0.040376678109169006,
+        "query_length": 0.03201696276664734,
+        "digit_count": 0.049492333084344864,
+        "digit_ratio": 0.05790356919169426,
+        "dot_count": 0.09104273468255997,
+        "hyphen_count": 0.042924270033836365,
+        "slash_count": 0.07027339190244675,
+        "at_count": 0.03155660256743431,
+        "question_mark_count": 0.05663859471678734,
+        "equals_count": 0.2258904129266739,
+        "percent_count": 0.03180583938956261,
+        "path_depth": 0.040896158665418625,
+        "hostname_label_count": 0.15259458124637604,
+        "host_is_ip": 0.0,
+        "host_has_punycode": 0.003142636502161622,
+        "has_nonstandard_port": 0.02279477007687092
+      }
+    },
+    "Support Vector Machine (SVM)": {
+      "method": "training_permutation",
+      "values": {
+        "url_length": 5.0104743296939365,
+        "hostname_length": 4.136640583828064,
+        "path_length": 9.381553096474482,
+        "query_length": 6.133513726247757,
+        "digit_count": 5.710309526548636,
+        "digit_ratio": 10.927093846799165,
+        "dot_count": 13.783434472317776,
+        "hyphen_count": 6.757642776352273,
+        "slash_count": 23.259036031788032,
+        "at_count": 0.07355704681479391,
+        "question_mark_count": 9.132830864408682,
+        "equals_count": 14.039545221107524,
+        "percent_count": 0.6702920196388451,
+        "path_depth": 22.307633950492587,
+        "hostname_label_count": 15.80529290050231,
+        "host_is_ip": 7.781067793543875,
+        "host_has_punycode": 0.0,
+        "has_nonstandard_port": 1.2786675494877309
+      }
+    }
+  },
+  "permutation_feature_importance": {
+    "test_sample_rows": 1200,
+    "repeats": 5,
+    "models": {
+      "Gaussian Naive Bayes": {
+        "url_length": {
+          "mean_pp": 1.4408741275336745,
+          "std_pp": 0.5412525798936518
+        },
+        "hostname_length": {
+          "mean_pp": 0.4864526864064777,
+          "std_pp": 0.24866081364204085
+        },
+        "path_length": {
+          "mean_pp": -1.1753643667507352,
+          "std_pp": 0.25137608996335037
+        },
+        "query_length": {
+          "mean_pp": 1.1539477585969904,
+          "std_pp": 0.33659751842875996
+        },
+        "digit_count": {
+          "mean_pp": -0.40860175545061495,
+          "std_pp": 0.22314121169353024
+        },
+        "digit_ratio": {
+          "mean_pp": 3.1520450816526733,
+          "std_pp": 0.45418197551282646
+        },
+        "dot_count": {
+          "mean_pp": 3.940531561137891,
+          "std_pp": 1.039557793575729
+        },
+        "hyphen_count": {
+          "mean_pp": 1.1421739857465518,
+          "std_pp": 0.1721758248137768
+        },
+        "slash_count": {
+          "mean_pp": -0.989804770367204,
+          "std_pp": 0.43426978318866166
+        },
+        "at_count": {
+          "mean_pp": 0.3782568632228678,
+          "std_pp": 0.15548674956065434
+        },
+        "question_mark_count": {
+          "mean_pp": 2.085173338601164,
+          "std_pp": 0.36322361628518557
+        },
+        "equals_count": {
+          "mean_pp": 1.944286289874404,
+          "std_pp": 0.4612402419174178
+        },
+        "percent_count": {
+          "mean_pp": 0.36905883442731935,
+          "std_pp": 0.23030714398597976
+        },
+        "path_depth": {
+          "mean_pp": 0.2583272628503186,
+          "std_pp": 0.31423775283453165
+        },
+        "hostname_label_count": {
+          "mean_pp": -0.01157581740107827,
+          "std_pp": 0.4307271916330682
+        },
+        "host_is_ip": {
+          "mean_pp": 4.504025154824053,
+          "std_pp": 0.3358582767640782
+        },
+        "host_has_punycode": {
+          "mean_pp": 0.05968237662770549,
+          "std_pp": 0.07190684781349096
+        },
+        "has_nonstandard_port": {
+          "mean_pp": 2.7034662800658062,
+          "std_pp": 0.2509208769546074
+        }
+      },
+      "Decision Tree": {
+        "url_length": {
+          "mean_pp": 9.709497679160732,
+          "std_pp": 1.0498240385804432
+        },
+        "hostname_length": {
+          "mean_pp": 7.816116219050189,
+          "std_pp": 0.729160404840632
+        },
+        "path_length": {
+          "mean_pp": 17.13051493120038,
+          "std_pp": 0.4850037235889248
+        },
+        "query_length": {
+          "mean_pp": 5.5942463624159355,
+          "std_pp": 0.4377235244621279
+        },
+        "digit_count": {
+          "mean_pp": 5.0563966674242495,
+          "std_pp": 0.33614524038399984
+        },
+        "digit_ratio": {
+          "mean_pp": 10.492232400543596,
+          "std_pp": 0.6026797354252061
+        },
+        "dot_count": {
+          "mean_pp": 9.312536534037024,
+          "std_pp": 0.4804129869816369
+        },
+        "hyphen_count": {
+          "mean_pp": 7.676484486626041,
+          "std_pp": 0.39423557882153903
+        },
+        "slash_count": {
+          "mean_pp": 13.227223036197572,
+          "std_pp": 0.6612638883497746
+        },
+        "at_count": {
+          "mean_pp": 0.0,
+          "std_pp": 0.0
+        },
+        "question_mark_count": {
+          "mean_pp": 0.09387859937415532,
+          "std_pp": 0.08980356987913712
+        },
+        "equals_count": {
+          "mean_pp": 10.035371232304211,
+          "std_pp": 0.31434140289051044
+        },
+        "percent_count": {
+          "mean_pp": 0.47196117405533977,
+          "std_pp": 0.09507088372973135
+        },
+        "path_depth": {
+          "mean_pp": 5.059796954215261,
+          "std_pp": 0.4080248305330239
+        },
+        "hostname_label_count": {
+          "mean_pp": 11.631721763839817,
+          "std_pp": 0.6240210910886861
+        },
+        "host_is_ip": {
+          "mean_pp": 14.186325272815461,
+          "std_pp": 0.6506211869751483
+        },
+        "host_has_punycode": {
+          "mean_pp": 0.0,
+          "std_pp": 0.0
+        },
+        "has_nonstandard_port": {
+          "mean_pp": 0.0,
+          "std_pp": 0.0
+        }
+      },
+      "Random Forest": {
+        "url_length": {
+          "mean_pp": 2.439532075787789,
+          "std_pp": 0.30499561967646444
+        },
+        "hostname_length": {
+          "mean_pp": 3.920981198218685,
+          "std_pp": 0.28541993092963514
+        },
+        "path_length": {
+          "mean_pp": 4.719869707810472,
+          "std_pp": 0.5997975825774983
+        },
+        "query_length": {
+          "mean_pp": 0.45037255224708694,
+          "std_pp": 0.30372843932268084
+        },
+        "digit_count": {
+          "mean_pp": 2.4250039757164465,
+          "std_pp": 0.5533997330817673
+        },
+        "digit_ratio": {
+          "mean_pp": 3.076530199417933,
+          "std_pp": 0.5664084269508154
+        },
+        "dot_count": {
+          "mean_pp": 7.807917117757317,
+          "std_pp": 0.4380025056912185
+        },
+        "hyphen_count": {
+          "mean_pp": 5.024003065278075,
+          "std_pp": 0.4715877793868545
+        },
+        "slash_count": {
+          "mean_pp": 5.2967675089402455,
+          "std_pp": 0.5551755921427397
+        },
+        "at_count": {
+          "mean_pp": 0.07198251744232609,
+          "std_pp": 0.0
+        },
+        "question_mark_count": {
+          "mean_pp": 0.2847379100300329,
+          "std_pp": 0.4164557447804463
+        },
+        "equals_count": {
+          "mean_pp": 4.176093007610735,
+          "std_pp": 0.4584257135366524
+        },
+        "percent_count": {
+          "mean_pp": 0.17748339110309708,
+          "std_pp": 0.0010224308811768168
+        },
+        "path_depth": {
+          "mean_pp": 2.014192902963934,
+          "std_pp": 0.4425788287224388
+        },
+        "hostname_label_count": {
+          "mean_pp": 6.71155129234324,
+          "std_pp": 0.6873196208767262
+        },
+        "host_is_ip": {
+          "mean_pp": 0.15627115094400734,
+          "std_pp": 0.1203235231858295
+        },
+        "host_has_punycode": {
+          "mean_pp": 0.0,
+          "std_pp": 0.0
+        },
+        "has_nonstandard_port": {
+          "mean_pp": -0.041782279200694994,
+          "std_pp": 0.05570718270890362
+        }
+      },
+      "XGBoost": {
+        "url_length": {
+          "mean_pp": 4.567936751234232,
+          "std_pp": 0.8595889880651153
+        },
+        "hostname_length": {
+          "mean_pp": 5.231932236539334,
+          "std_pp": 0.27719411206723815
+        },
+        "path_length": {
+          "mean_pp": 11.359173452694316,
+          "std_pp": 0.4987106261681521
+        },
+        "query_length": {
+          "mean_pp": 2.2798964573017355,
+          "std_pp": 0.3090931794554073
+        },
+        "digit_count": {
+          "mean_pp": 2.160140675449984,
+          "std_pp": 0.4092829149369488
+        },
+        "digit_ratio": {
+          "mean_pp": 7.562587276517904,
+          "std_pp": 0.6993478301122983
+        },
+        "dot_count": {
+          "mean_pp": 6.223051553388328,
+          "std_pp": 0.4056424327274043
+        },
+        "hyphen_count": {
+          "mean_pp": 5.690989707041605,
+          "std_pp": 0.32467356665726366
+        },
+        "slash_count": {
+          "mean_pp": 9.57081002154631,
+          "std_pp": 0.6826725684553271
+        },
+        "at_count": {
+          "mean_pp": 0.07663410183225139,
+          "std_pp": 0.053837033423031644
+        },
+        "question_mark_count": {
+          "mean_pp": -0.08063615949265301,
+          "std_pp": 0.25647423530777086
+        },
+        "equals_count": {
+          "mean_pp": 2.8807179019310736,
+          "std_pp": 0.512649179419455
+        },
+        "percent_count": {
+          "mean_pp": 0.8217814631015609,
+          "std_pp": 0.06861660267731905
+        },
+        "path_depth": {
+          "mean_pp": 7.513981805565602,
+          "std_pp": 0.31627410852607996
+        },
+        "hostname_label_count": {
+          "mean_pp": 7.599555459497329,
+          "std_pp": 0.4911033592993986
+        },
+        "host_is_ip": {
+          "mean_pp": 0.0,
+          "std_pp": 0.0
+        },
+        "host_has_punycode": {
+          "mean_pp": 0.0,
+          "std_pp": 0.0
+        },
+        "has_nonstandard_port": {
+          "mean_pp": 0.379161229695566,
+          "std_pp": 0.41047602601092276
+        }
+      },
+      "Support Vector Machine (SVM)": {
+        "url_length": {
+          "mean_pp": 4.507533103778371,
+          "std_pp": 0.19059853390517342
+        },
+        "hostname_length": {
+          "mean_pp": 3.9479043511418377,
+          "std_pp": 0.7293186387067824
+        },
+        "path_length": {
+          "mean_pp": 8.504008438756083,
+          "std_pp": 0.5833418052048197
+        },
+        "query_length": {
+          "mean_pp": 5.3448388330105585,
+          "std_pp": 0.3385245483542431
+        },
+        "digit_count": {
+          "mean_pp": 5.4074061546120555,
+          "std_pp": 0.3935912577589749
+        },
+        "digit_ratio": {
+          "mean_pp": 11.949367986367085,
+          "std_pp": 0.5990965909633152
+        },
+        "dot_count": {
+          "mean_pp": 12.918729963130346,
+          "std_pp": 0.3764143238483711
+        },
+        "hyphen_count": {
+          "mean_pp": 6.4678270168865435,
+          "std_pp": 0.45952019558445173
+        },
+        "slash_count": {
+          "mean_pp": 21.193339110370584,
+          "std_pp": 0.42213740820272017
+        },
+        "at_count": {
+          "mean_pp": 0.23088718777094286,
+          "std_pp": 0.10395515221487811
+        },
+        "question_mark_count": {
+          "mean_pp": 6.5665721998559174,
+          "std_pp": 0.4519128703227423
+        },
+        "equals_count": {
+          "mean_pp": 12.01336742499011,
+          "std_pp": 0.36259873914766866
+        },
+        "percent_count": {
+          "mean_pp": 1.1430554828268846,
+          "std_pp": 0.20982494981006106
+        },
+        "path_depth": {
+          "mean_pp": 18.27374663029681,
+          "std_pp": 0.3997820857680353
+        },
+        "hostname_label_count": {
+          "mean_pp": 13.084434938081785,
+          "std_pp": 0.6556387424385557
+        },
+        "host_is_ip": {
+          "mean_pp": 9.508562646735633,
+          "std_pp": 0.5279268549957679
+        },
+        "host_has_punycode": {
+          "mean_pp": 0.02869681576521899,
+          "std_pp": 0.034087294876314136
+        },
+        "has_nonstandard_port": {
+          "mean_pp": 1.5981322073735327,
+          "std_pp": 0.29418222768796376
+        }
+      }
+    }
   }
 }

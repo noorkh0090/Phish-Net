@@ -6,7 +6,7 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 - [x] **DONE** Project setup, Streamlit entrypoint and reproducible dependencies. [Setup](README.md)
 - [x] **DONE** Cleaned data and balanced working sample of 20,000 URLs (5,000 per class). [Data](data/README.md) and [preparation](src/data_prep.py)
-- [x] **DONE** Dataset exploration, class balance, plots and findings. [Notebook](notebooks/eda.ipynb)
+- [x] **DONE** Dataset exploration, class balance, plots and findings. The [EDA notebook](notebooks/eda.ipynb) reports IQR fences, outlier counts, and P99 for URL length by class. [Boxplot comparison](notebooks/figures/url_length_outliers.png)
 - [x] **DONE** One shared extractor returns 18 numeric features in `FEATURE_COLUMNS` order. [Code](src/feature_extractor.py) and [tests](tests/test_feature_extractor.py)
 
 ## Project structure
@@ -36,7 +36,7 @@ Phish-Net/
 
 ## Streamlit interface
 
-Keep both tabs in `streamlit_app.py`. Each scan passes the ordered features for every URL to all five saved pipelines. The CV winner supplies the primary prediction.
+Keep the Predict and Data and results tabs in `streamlit_app.py`. The Predict tab passes the ordered features for every URL to all five saved pipelines, and the CV winner supplies the primary prediction. Each tab renders when selected. The Tuning lab fits a temporary model using the user's labeled CSV and scans the supplied URLs with that fitted model.
 
 | Screen | What the user can do |
 | --- | --- |
@@ -75,7 +75,15 @@ Keep both tabs in `streamlit_app.py`. Each scan passes the ordered features for 
 | [x] **DONE** | A | Train and evaluate the five models on the expanded sample. | [Training notebook](notebooks/train_and_test.ipynb), [saved pipelines](artifacts/models/) and [results](artifacts/results.json). Verified the 28,000/12,000 split, model settings and feature schema. XGBoost reached 81.45% Test Macro-F1 on the expanded sample. |
 | [x] **DONE** | A | Audit all expanded-sample URLs for malformed hosts, duplicates and label conflicts. | [Audit results](data/README.md#url-and-label-audit-of-the-expanded-sample). Prepared a local 39,998-row copy and matching feature CSV. Logged 2 exclusions and 80 rows for review. |
 | [x] **DONE** | B | Replace the app password check with demo sign-in. | [App](streamlit_app.py). Verified locally that two different name and demo-password pairs open both app tabs and that empty entries show feedback. |
+| [x] **DONE** | A + B | Show two horizontal feature importance charts per model with an explanation underneath. | [Notebook](notebooks/train_and_test.ipynb), [comparison figure](report/feature-importance.png), and [app](streamlit_app.py). Show built-in importance for the tree models and training permutation importance for Gaussian Naive Bayes and RBF SVM on the left. Show held-out test permutation importance on the right for all five models. |
 | [ ] | B | Publish the single-scan update and verify it on the live app. | Confirm sign-in, direct URL and file scans, all five predictions, and the results tab. |
+| [x] **DONE** | A | Compare saved XGBoost with numeric and character n-gram logistic regression on an external exam. | [Experiment report](report/feature-ablation.md#external-exam-with-url-character-n-grams). Used 100 benign homepages and 100 phishing URLs on distinct unseen hosts. False alerts fell from 88 to 75, while missed phishing alerts rose from 31 to 40. The comparison model missed the success criterion. |
+| [x] **DONE** | A | Check whether increasing XGBoost from 200 to 300 or 400 trees improves validation results. | [Tree-count comparison](report/feature-ablation.md#xgboost-tree-count). Both increases raised missed phishing alerts on unseen validation hosts. Kept 200 trees. |
+| [x] **DONE** | B | Add a manual hyperparameter lab for the five classifiers with user-supplied training data. | [Tuning lab](streamlit_app.py) and [training logic](src/tuning.py). Includes all notebook grid parameters, additional controls, a stratified 70/30 upload split, and a quick mode capped at 5,000 training rows. Verified fitting and scanning all five classifiers using uploaded data, replacing uploads, and rendering only the active tab. |
+| [x] **DONE** | A | Compare the default XGBoost lab settings with one-parameter changes on the balanced sample. | [Validation comparison](report/feature-ablation.md#manual-xgboost-settings-on-the-balanced-sample). Gamma 0.25 reduced overall false alerts and missed phishing alerts by 11 each. Benign homepage false alerts stayed at 68. |
+| [x] **DONE** | A | Sweep ten values each for ten XGBoost hyperparameters on the balanced sample. | [Sensitivity chart](report/xgboost-hyperparameter-sensitivity.png) and [held-out comparison](report/feature-ablation.md#xgboost-sweep-across-ten-hyperparameters). The winner by CV reached 79.13% Macro-F1. Its held-out Macro-F1 was 79.67%, compared with 79.83% for the baseline. |
+| [x] **DONE** | A | Compare the ten XGBoost sweep winners with the saved app model on unseen hosts and PDF examples. | [Comparison report](report/feature-ablation.md#external-comparison-of-the-xgboost-sweep-winners). Tested 1,200 labeled URLs on distinct hosts and 16 qualitative PDF examples. The current app had the highest combined Macro-F1. |
+| [x] **DONE** | A | Compare XGBoost with and without all raw-length IQR outliers in training. | [Full experiment results](report/feature-ablation.md#xgboost-with-url-length-iqr-outliers-removed-from-training). Removing 1,663 training URLs reduced held-out Macro-F1 from 81.45% to 78.42% and increased missed phishing alerts from 419 to 581. |
 | [ ] | A + B | Compare predictions for the same example through the app and the saved pipeline. Summarize results, limits and the choice of best model. | GitHub source with README and requirements.txt, PDF report, PowerPoint with short demo, screenshots, short video and deployed link. Rehearse the online presentation together. |
 
 Mark a row **DONE** and link its output once verified. The single-scan update is verified locally. The next deployment check uses the updated app.

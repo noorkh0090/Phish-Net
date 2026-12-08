@@ -1,5 +1,7 @@
 # Feature removal experiments
 
+The [feature importance comparison](feature-importance.png) shows two charts and a short explanation for each classifier. The left chart shows built-in importance for XGBoost, Decision Tree, and Random Forest, or permutation importance on 1,200 training URLs for Gaussian Naive Bayes and RBF SVM. Each right chart shows the mean drop in Macro-F1 in percentage points after shuffling one feature on the same stratified sample of 1,200 held-out URLs, with five repetitions. Each chart shows all 18 features.
+
 We evaluated all eighteen URL features by removing one feature at a time from XGBoost. Each experiment used the same five stratified validation folds within the 14,000 training URLs, the same fixed hyperparameters, and the same fold-local imputation and scaling. The 6,000 held-out test URLs were reserved. Macro-F1 is the mean across folds. Error counts are pooled across the validation predictions, with each URL counted once.
 
 ## Results
@@ -220,3 +222,138 @@ We drew the audits and additions from the cleaned full dataset. We excluded ever
 
 
 B reduced homepage false alerts by 27 but added 39 malicious homepage misses, comprising 25 phishing and 14 malware URLs. It also increased both error counts on interior pages. C left homepage misses unchanged and prevented two homepage false alerts; on interior pages it prevented four false alerts and added three misses. We kept the original XGBoost model because B failed the requirement to reduce false alerts without increasing malicious misses, and C showed a small, mixed change.
+
+## XGBoost tree count
+
+We cloned the saved XGBoost pipeline for each run and set `xgbclassifier__n_estimators` to 200, 300, or 400. Each variant used the 28,000 training rows and the same five stratified validation folds with seed 42. We kept the maximum depth at 6 and the learning rate at 0.3. Imputation and scaling were fitted within each fold. The 12,000 held-out rows and the external exam were reserved.
+
+For the error counts, we kept only validation URLs whose normalized hostname was absent from the corresponding fold's training rows. Host normalization folded a leading `www.`, trailing DNS dots, internationalized domains, and equivalent IP spellings. A non-benign prediction counts as an alert. The Macro-F1 columns use all rows in each respective fold split.
+
+| Trees | Mean train Macro-F1 | Mean validation Macro-F1 | False alerts on 956 benign homepages | Misses on 5,445 phishing URLs | Misses on the 1,917 phishing homepages within those URLs | Mean fit time per fold |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 200 | 89.71% | 81.29% | 788 | 814 | 162 | 1.64 s |
+| 300 | 91.60% | 81.28% | 784 | 837 | 180 | 2.55 s |
+| 400 | 92.63% | 81.10% | 757 | 859 | 194 | 3.43 s |
+
+The training score rose with tree count while the validation score declined slightly. At 400 trees, there were 31 fewer false alerts and 45 additional missed phishing URLs. We kept the 200-tree configuration because it retained the best phishing detection and the highest mean validation Macro-F1 in these runs.
+
+## Manual XGBoost settings on the balanced sample
+
+We used the user-supplied balanced 20,000-URL CSV and the Tuning lab defaults. Seed 42 produced the project split of 14,000 training and 6,000 reserved URLs. A further stratified split of the training partition set aside 2,800 validation URLs. Each run fitted the same 5,000-row quick sample drawn from the remaining 11,200 URLs. Each variant changed one parameter from the defaults. The validation partition had 700 benign URLs, including 82 homepages, and 700 phishing URLs. Hosts were not grouped for this diagnostic.
+
+| Setting | Validation Macro-F1 | False alerts on benign URLs | False alerts on benign homepages | Missed phishing alerts |
+| --- | ---: | ---: | ---: | ---: |
+| Lab defaults | 77.07% | 207 | 68 | 102 |
+| Maximum depth = 4 | 77.05% | 219 | 70 | 97 |
+| L2 regularization = 3 | 76.91% | 215 | 69 | 100 |
+| Rows sampled per tree = 0.8 | 76.13% | 217 | 71 | 109 |
+| Learning rate = 0.15 | 77.15% | 207 | 70 | 99 |
+| Minimum child weight = 3 | 76.32% | 216 | 69 | 108 |
+| Minimum gain to split (gamma) = 0.25 | 78.10% | 196 | 68 | 91 |
+
+Gamma at 0.25 reduced both overall false alerts and missed phishing alerts by 11 on this validation partition. The benign homepage false-alert count stayed at 68. The 6,000 reserved URLs and the external exam were held out. These were temporary comparisons with no model export.
+
+## External exam with URL character n-grams
+
+We compared the saved XGBoost pipeline with logistic regression using the same 18 numeric features and character n-grams. The experimental model used the 28,000 training rows from the 40k run. The external exam used 100 benign homepages and 100 phishing URLs on different hosts, excluding all hosts from the 40k project sample. The comparison model reduced benign false alerts from 88 to 75 and increased missed phishing alerts from 31 to 40. The saved XGBoost configuration stayed in service.
+
+## XGBoost sweep across ten hyperparameters
+
+The sweep used the same balanced 20,000-URL CSV as the manual experiment. Each configuration used the full 14,000-row training partition through five stratified folds, with preprocessing fitted within each fold. The 6,000-row test partition was scored after validation ranking. Each sweep changed one parameter and evaluated ten values around the Tuning lab defaults. The 100 sweep entries represented 91 unique configurations because they shared one baseline.
+
+The [sensitivity chart](xgboost-hyperparameter-sensitivity.png) ranks the tested parameters by the difference between their highest and lowest mean CV Macro-F1, in percentage points. Interpret the ranking within the tested ranges and fixed baseline settings. The comparison below tracks false alerts on benign pages and missed phishing alerts.
+
+The largest validation swings came from maximum depth (3.15 points), gamma (2.20), and learning rate (2.14). Depth 6 already gave the best score in its own sweep. The highest mean validation result came from `colsample_bytree = 0.65`, with 79.13% Macro-F1 versus 78.91% for the baseline.
+
+| Setting | Held-out Macro-F1 | False alerts on 1,500 benign URLs | False alerts on 179 benign homepages | Misses on 1,500 phishing URLs |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 79.83% | 455 | 145 | 203 |
+| CV winner, colsample_bytree = 0.65 | 79.67% | 458 | 152 | 194 |
+
+The validation winner detected nine additional phishing URLs in the held-out partition. It also increased false alerts and scored slightly lower on held-out Macro-F1. We kept the app's saved configuration.
+
+## External comparison of the XGBoost sweep winners
+
+The comparison used the saved app pipeline from the 40k run and nine unique settings from the ten sweeps. The depth and row-sampling sweeps preferred the 20k baseline. Each experimental pipeline was trained on the same 14,000 rows from the balanced sample. The saved app pipeline was loaded directly.
+
+We scored 600 URLs from the separately supplied labeled CSV and 600 from the cleaned full CSV, a same-origin check. Each set contains 100 examples from each of six groups: benign homepages, benign interior URLs, phishing homepages, phishing interior URLs, malware, and defacement. We excluded hosts in both project samples and the earlier 200-URL exam. The source pools shared 172,188 eligible hosts, so the two sampled exams were drawn with distinct hosts across both sets. The PDF was a separate qualitative check on 16 links.
+
+| Configuration | External CSV Macro-F1 | Same-origin CSV Macro-F1 | Benign homepage false alerts / 200 | Benign interior false alerts / 200 | Missed phishing alerts / 400 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Current app | 67.64% | 72.73% | 175 | 40 | 74 |
+| 20k defaults | 63.02% | 71.68% | 165 | 66 | 74 |
+| CV winner, colsample_bytree = 0.65 | 64.12% | 72.06% | 171 | 64 | 68 |
+| gamma = 0.01 | 64.14% | 72.84% | 166 | 63 | 70 |
+| reg_lambda = 5 | 64.02% | 73.97% | 165 | 58 | 71 |
+
+The app achieved the highest combined Macro-F1 at 70.19%, followed by `reg_lambda = 5` at 68.96%. On the external CSV, the CV winner fixed one benign-homepage false alert and introduced four. It caught 13 phishing URLs the app missed and missed nine the app caught. It classified 299 of the 400 phishing URLs with the exact phishing label across both tests, compared with 300 for the app. Its alert gain includes phishing URLs predicted as another harmful class.
+
+`gamma = 0.01` and `reg_alpha = 0.1` satisfied the gate of no additional benign-homepage false alerts or missed phishing alerts on either source. Both increased false alerts on benign interior pages. The homepage improvement for `gamma = 0.01` came from the same-origin CSV, where it fixed 11 existing homepage errors and introduced two. On the external CSV it fixed three and introduced three.
+
+In the PDF check, all ten configurations classified all seven public homepage examples as phishing, including NASA, Wikipedia, and GitHub. On the synthetic software-download example, the app and the strongest 20k candidate (`reg_lambda = 5`) predicted defacement, while the CV winner predicted benign. We used these as examples of prediction behavior. The overall comparison favored keeping the saved model.
+
+## XGBoost with URL-length IQR outliers removed from training
+
+We compared the current XGBoost pipeline with a refit that excluded all training rows outside the raw-length IQR fences for their class. This matches the raw-length rule in the [EDA](../notebooks/eda.ipynb), using Q1 − 1.5 × IQR and Q3 + 1.5 × IQR. Each CV fold computed the fences on its 22,400 fitting rows. For the final fit the fences came from the 28,000-row training partition. Both variants used the same stratified 70/30 split and five folds with seed 42, 200 trees, depth 6, learning rate 0.3, and the same preprocessing fitted on their respective training rows. Every validation and test row was scored. The full-data refit reproduced all 12,000 predictions and probability vectors from the app's saved model exactly.
+
+### Rows flagged by class
+
+| Class | Lower fence | Upper fence | Training before | Training removed | Training after | Test flagged |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Benign | -30.5 | 133.5 | 8,770 | 337 | 8,433 | 160 |
+| Defacement | -22.5 | 181.5 | 6,353 | 202 | 6,151 | 111 |
+| Malware | 4.5 | 80.5 | 5,436 | 461 | 4,975 | 182 |
+| Phishing | -12.5 | 87.5 | 7,441 | 663 | 6,778 | 273 |
+| **Total** | | | **28,000** | **1,663** | **26,337** | **726** |
+
+### Validation and held-out metrics
+
+| Metric | All training rows | Training IQR outliers removed |
+| --- | ---: | ---: |
+| CV accuracy, mean ± SD | 80.06% ± 0.67 pp | 76.84% ± 0.75 pp |
+| CV Macro-F1, mean ± SD | 81.29% ± 0.64 pp | 78.03% ± 0.73 pp |
+| CV Macro ROC-AUC OvR, mean ± SD | 0.9500 ± 0.0026 | 0.9192 ± 0.0030 |
+| Test accuracy (12,000 URLs) | 80.23% | 77.15% |
+| Test Macro-F1 | 81.45% | 78.42% |
+| Test Macro ROC-AUC OvR | 0.9524 | 0.9204 |
+
+| Fold | Training rows removed | Accuracy before → after | Macro-F1 before → after | Macro ROC-AUC OvR before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1,353 | 80.07% → 77.48% | 81.27% → 78.63% | 0.9500 → 0.9217 |
+| 2 | 1,340 | 78.95% → 75.52% | 80.25% → 76.75% | 0.9466 → 0.9152 |
+| 3 | 1,295 | 80.68% → 77.16% | 81.88% → 78.30% | 0.9489 → 0.9159 |
+| 4 | 1,364 | 80.80% → 77.52% | 82.04% → 78.75% | 0.9544 → 0.9219 |
+| 5 | 1,350 | 79.80% → 76.50% | 81.03% → 77.69% | 0.9500 → 0.9215 |
+
+### Error counts on the same test URLs
+
+An alert is any non-benign prediction. A miss is a known harmful URL labeled benign.
+
+| Test error | All training rows | Training IQR outliers removed |
+| --- | ---: | ---: |
+| False alerts / 3,759 benign URLs | 989 | 1,011 |
+| False alerts / 427 benign homepages | 358 | 355 |
+| Missed phishing / 3,189 phishing URLs | 419 | 581 |
+| Missed harmful URLs / 8,241 harmful URLs | 769 | 1,016 |
+
+The 726 test rows flagged by the training fences had 79.48% versus 23.55% accuracy and 79.99% versus 17.98% Macro-F1. In this subset, false alerts rose from 36 to 102 among 160 benign URLs, and phishing misses rose from 50 to 194 among 273 phishing URLs. On the 11,274 URLs inside the fences, accuracy moved from 80.27% to 80.60%, and Macro-F1 moved from 81.54% to 81.88%. Across the full test set, filtering corrected 217 predictions and turned 586 correct predictions into errors. The test flags were applied retrospectively for this breakdown using the known labels.
+
+### Per-class test results
+
+| Class | Support | Precision before → after | Recall before → after | F1 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Benign | 3,759 | 78.27% → 73.01% | 73.69% → 73.10% | 75.91% → 73.06% |
+| Defacement | 2,722 | 84.41% → 78.44% | 83.73% → 83.54% | 84.06% → 80.91% |
+| Phishing | 3,189 | 70.03% → 69.20% | 80.09% → 73.41% | 74.72% → 71.24% |
+| Malware | 2,330 | 95.74% → 96.98% | 86.87% → 81.33% | 91.09% → 88.47% |
+
+Confusion matrices in class order benign, defacement, phishing, and malware, with each row showing the actual class.
+
+| Actual | Predicted counts with all training rows | Predicted counts after filtering |
+| --- | --- | --- |
+| Benign | 2,770, 202, 738, 49 | 2,748, 291, 690, 30 |
+| Defacement | 241, 2,279, 190, 12 | 233, 2,274, 205, 10 |
+| Phishing | 419, 187, 2,554, 29 | 581, 248, 2,341, 19 |
+| Malware | 109, 32, 165, 2,024 | 202, 86, 147, 1,895 |
+
+The comparison ran as an inline script with the project interpreter `.venv\Scripts\python.exe -u -`. It fit ten CV pipelines and two final pipelines and scored the saved app model for the baseline equivalence check.

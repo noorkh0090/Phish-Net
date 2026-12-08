@@ -1,4 +1,5 @@
 from pathlib import Path
+from time import perf_counter
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -6,10 +7,12 @@ import pandas as pd
 import streamlit as st
 
 from src.data_prep import WORKING_SAMPLE_PATH
+from src.feature_importance import importance_pairs, plot_importance
 from src.file_extractor import (
     ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text,
 )
-from src.model_runtime import load_results, predict_urls
+from src.model_runtime import load_results, predict_fitted_urls, predict_urls
+from src.tuning import FAST_TRAIN_ROWS, PARAMETERS, Choice, fit_experiment, training_features, training_rows
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -34,17 +37,16 @@ def show_demo_sign_in() -> bool:
     return False
 
 
-def prediction_view() -> None:
-    st.subheader("Predict")
-    mode = st.radio("Input", ["URL", "File"], horizontal=True, key="scan-mode")
+def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
+    mode = st.radio("Input", ["URL", "File"], horizontal=True, key=f"{key}-mode")
     if mode == "URL":
-        url = st.text_input("URL", key="scan-url").strip()
-        submitted = st.button("Scan", key="scan-button", type="primary", disabled=not url)
+        url = st.text_input("URL", key=f"{key}-url").strip()
+        submitted = st.button("Scan", key=f"{key}-button", type="primary", disabled=not url)
         if not submitted:
             return
         items = [ExtractedURL(url, "Direct input")]
     else:
-        upload = st.file_uploader("CSV, PDF or TXT file", type=["csv", "pdf", "txt"], key="scan-file")
+        upload = st.file_uploader("CSV, PDF or TXT file", type=["csv", "pdf", "txt"], key=f"{key}-file")
         if upload is None:
             return
         content = upload.getvalue()
@@ -52,8 +54,9 @@ def prediction_view() -> None:
         try:
             if extension == ".csv":
                 columns = pd.read_csv(pd.io.common.StringIO(content.decode("utf-8-sig")), nrows=0).columns.tolist()
-                column = st.selectbox("CSV URL column", columns, index=columns.index("url") if "url" in columns else 0)
-            if not st.button("Scan", key="scan-button", type="primary"):
+                column = st.selectbox("CSV URL column", columns, index=columns.index("url") if "url" in columns else 0,
+                                      key=f"{key}-column")
+            if not st.button("Scan", key=f"{key}-button", type="primary"):
                 return
             if extension == ".csv":
                 _, items = extract_urls_from_csv(content, column)
@@ -67,6 +70,15 @@ def prediction_view() -> None:
         if not items:
             st.warning("No usable URLs were found in the uploaded file.")
             return
+    return mode, items
+
+
+def prediction_view() -> None:
+    st.subheader("Predict")
+    scan = scan_input("scan")
+    if scan is None:
+        return
+    mode, items = scan
 
     try:
         winner = load_results(PROJECT_ROOT)["selected_model"]
@@ -103,9 +115,124 @@ def prediction_view() -> None:
         st.dataframe(details, hide_index=True)
 
 
+def reset_lab_upload() -> None:
+    for key in ("lab_data", "lab_features", "lab_fit"):
+        st.session_state.pop(key, None)
+
+
+def tuning_view() -> None:
+    st.subheader("Tuning lab")
+    st.caption("Train and scan using your own data. Upload a labeled CSV with url and type columns.")
+    upload = st.file_uploader("Training CSV", type=["csv"], key="lab-upload", on_change=reset_lab_upload)
+    model_name = st.selectbox("Algorithm", list(PARAMETERS), key="lab-model")
+    rules = PARAMETERS[model_name]
+    ready = upload is not None or "lab_data" in st.session_state
+    with st.form(f"lab-settings-{model_name}"):
+        mode = st.radio("Training size", [f"Quick sample (up to {FAST_TRAIN_ROWS:,} training rows)", "Full training partition"],
+                        horizontal=True, key="lab-training-size")
+        st.caption("A stratified 30% of the uploaded data is reserved. Quick mode samples from the training partition.")
+        params = {}
+        columns = st.columns(2)
+        for index, (name, rule) in enumerate(rules.items()):
+            with columns[index % len(columns)]:
+                key = f"lab-param-{model_name}-{name}"
+                if isinstance(rule, Choice):
+                    params[name] = st.selectbox(
+                        rule.label, rule.options, index=rule.options.index(rule.default), key=key,
+                        format_func=lambda value: {None: "Default", True: "Enabled", False: "Disabled"}.get(value, value),
+                    )
+                else:
+                    params[name] = st.number_input(
+                        rule.label, min_value=rule.minimum, max_value=rule.maximum, value=rule.default,
+                        step=rule.step, format="%.6g" if isinstance(rule.step, float) else None, key=key,
+                    )
+                st.caption(rule.note)
+        train = st.form_submit_button("Train experimental model", type="primary", key="lab-train", disabled=not ready)
+
+    if not ready:
+        st.info("Upload a training CSV to enable fitting.")
+        return
+
+    try:
+        if train:
+            st.session_state.pop("lab_fit", None)
+            started = perf_counter()
+            with st.spinner(f"Training {model_name} on the uploaded data..."):
+                if "lab_data" not in st.session_state:
+                    st.session_state["lab_data"] = (upload.name, *training_rows(upload.getvalue()))
+                _, rows, _, _ = st.session_state["lab_data"]
+                fast = mode.startswith("Quick")
+                cached = st.session_state.get("lab_features")
+                if cached is None or cached[0] != fast:
+                    cached = (fast, *training_features(rows, fast))
+                    st.session_state["lab_features"] = cached
+                _, features, labels, classes = cached
+                pipeline = fit_experiment(model_name, params, features, labels)
+            st.session_state["lab_fit"] = {
+                "model": model_name, "params": params, "pipeline": pipeline, "classes": classes,
+                "rows": len(features), "seconds": perf_counter() - started,
+            }
+    except (OSError, ValueError, RuntimeError) as error:
+        st.error(f"The experiment could not be prepared: {error}")
+        return
+
+    if "lab_data" in st.session_state:
+        filename, rows, reserved, invalid = st.session_state["lab_data"]
+        st.caption(f"{filename} · {len(rows):,} training rows available · {reserved:,} rows reserved")
+        if invalid:
+            st.caption(f"Skipped {invalid:,} rows with invalid URLs.")
+
+    active = st.session_state.get("lab_fit")
+    if active is None or active["model"] != model_name:
+        st.info("Train a model with these settings to enable scanning.")
+        return
+
+    st.caption(f"Active experiment · {model_name} · {active['rows']:,} fitted rows · {active['seconds']:.2f}s")
+    with st.expander("Applied settings"):
+        st.write(active["params"])
+    scan = scan_input("lab-scan")
+    if scan is None:
+        return
+    _, items = scan
+    try:
+        with st.spinner("Scanning with your experimental model..."):
+            labels = predict_fitted_urls(active["pipeline"], active["classes"], [item.url for item in items])
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        st.error(f"The scan could not complete: {error}")
+        return
+    st.dataframe(pd.DataFrame({
+        "URL": [item.url for item in items],
+        "Source": [item.source for item in items],
+        "Experimental prediction": [label if label is not None else "Invalid URL" for label in labels],
+    }), hide_index=True)
+
+
 @st.cache_data
 def load_data(path: str) -> pd.DataFrame:
     return pd.read_csv(path)
+
+
+def feature_importance_view(saved: dict) -> None:
+    st.subheader("Feature importance")
+    comparison = saved.get("permutation_feature_importance", {})
+    if comparison:
+        st.caption(
+            f"Compare the five test permutation charts using the same {comparison['test_sample_rows']:,} test URLs."
+        )
+
+    for charts, explanation in importance_pairs(saved):
+        with st.container(border=True):
+            for slot, (name, values, label) in zip(st.columns(len(charts)), charts, strict=True):
+                fig, axis = plt.subplots(figsize=(8, 6), layout="constrained")
+                plot_importance(axis, name, values, label)
+                slot.pyplot(fig, alt=f"Feature importance for {name}")
+                plt.close(fig)
+            st.caption(explanation)
+
+    figure_path = PROJECT_ROOT / "report" / "feature-importance.png"
+    if comparison and figure_path.is_file():
+        st.download_button("Download comparison for all five models", figure_path.read_bytes(),
+                           file_name=figure_path.name, mime="image/png", on_click="ignore")
 
 
 def data_view() -> None:
@@ -189,16 +316,7 @@ def data_view() -> None:
     fig.colorbar(image, ax=axis)
     st.pyplot(fig)
 
-    st.subheader("Winner feature importance")
-    importance = saved["winner_feature_importance"]
-    importance_frame = pd.DataFrame({
-        "feature": list(importance),
-        "importance": list(importance.values()),
-    }).sort_values("importance", ascending=True)
-    fig, axis = plt.subplots(figsize=(8, 6))
-    axis.barh(importance_frame["feature"], importance_frame["importance"])
-    axis.set_xlabel("Importance")
-    st.pyplot(fig)
+    feature_importance_view(saved)
 
 
 st.set_page_config(page_title="Phish-Net", page_icon="🛡️", layout="wide")
@@ -206,8 +324,15 @@ if not show_demo_sign_in():
     st.stop()
 
 st.title("🛡️ Phish-Net")
-predict_tab, data_tab = st.tabs(["Predict", "Data and results"])
-with predict_tab:
-    prediction_view()
-with data_tab:
-    data_view()
+predict_tab, data_tab, tuning_tab = st.tabs(
+    ["Predict", "Data and results", "Tuning lab"], key="main-tab", on_change="rerun"
+)
+if predict_tab.open:
+    with predict_tab:
+        prediction_view()
+if data_tab.open:
+    with data_tab:
+        data_view()
+if tuning_tab.open:
+    with tuning_tab:
+        tuning_view()

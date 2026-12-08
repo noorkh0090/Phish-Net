@@ -40,20 +40,35 @@ def load_model(root: Path, model_name: str):
     return joblib.load(path)
 
 
+def url_feature_frame(urls) -> pd.DataFrame:
+    return pd.DataFrame(map(extract_features, urls), columns=list(FEATURE_COLUMNS), dtype=float)
+
+
+def _predict_labels(pipeline, valid: pd.DataFrame, class_order, row_count: int) -> list[str | None]:
+    labels = [None] * row_count
+    if not valid.empty:
+        for index, label in zip(valid.index, pipeline.predict(valid), strict=True):
+            labels[index] = class_order[int(label)]
+    return labels
+
+
+def predict_fitted_urls(pipeline, class_order, urls: list[str]) -> list[str | None]:
+    frame = url_feature_frame(urls)
+    return _predict_labels(pipeline, frame.loc[frame["hostname_length"].notna()], class_order, len(frame))
+
+
 def predict_urls(root: Path, urls: list[str]) -> dict[str, list[str | None]]:
     """Classify usable URLs and leave invalid entries at their original positions."""
-    frame = pd.DataFrame(map(extract_features, urls), columns=list(FEATURE_COLUMNS), dtype=float)
+    frame = url_feature_frame(urls)
     valid = frame.loc[frame["hostname_length"].notna()]
-    results = {name: [None] * len(urls) for name in TRUSTED_MODEL_FILES}
     if valid.empty:
-        return results
+        return {name: [None] * len(urls) for name in TRUSTED_MODEL_FILES}
 
     class_order = load_results(root)["class_order"]
-    for name, labels in results.items():
-        predicted = load_model(root, name).predict(valid)
-        for index, label in zip(valid.index, predicted, strict=True):
-            labels[index] = class_order[int(label)]
-    return results
+    return {
+        name: _predict_labels(load_model(root, name), valid, class_order, len(frame))
+        for name in TRUSTED_MODEL_FILES
+    }
 
 
 def predict_url(root: Path, model_name: str, url: str) -> tuple[str, dict[str, float]]:
