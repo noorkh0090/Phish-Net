@@ -1,11 +1,32 @@
 # Phish-Net development
 
-Follow PROJECT_PLAN.md for course requirements and team responsibilities. Keep Streamlit views thin and shared logic in small, descriptive functions in src/. Use the libraries declared in pyproject.toml. Update uv.lock and regenerate requirements.txt together.
+## Scope and workflow
 
-Before starting a task, check its status in PROJECT_PLAN.md and inspect the existing implementation and tests. Reuse work marked **DONE**. Modify it when the current request or a verified defect requires a change. After verifying a completed task, append **DONE** beside it in the plan, link its deliverable, and keep its single status entry current. Mark a shared checkpoint complete only after the joint review takes place.
+- Read PROJECT_PLAN.md for course requirements, ownership and status. Inspect relevant code, tests and evidence before editing.
+- Execute only the requested phase and respect its file limits. Stop after reporting it. Never start the next phase automatically.
+- Reuse DONE work. Change it only when requested or needed for a verified defect. Investigate root causes and avoid temporary workarounds.
+- When scope permits, mark verified work **DONE** once in the plan and link its deliverable. Shared checkpoints require joint review.
+- Prioritize correctness, simplicity, readability and maintainability. Write the minimum necessary code. Reuse existing functions and avoid duplication, wrappers and speculative abstractions.
+- Keep Streamlit views thin and shared logic in small descriptive functions in src/. Prefer dependencies declared in pyproject.toml. Justify additions and update uv.lock and requirements.txt together.
 
-Treat URLs as inert text. Use one ordered feature schema and the same extractor for training and prediction. Accept configurable dataset paths and sample or full mode. Keep original input files intact and record exclusions.
+## Data integrity
 
-Use a stratified 70/30 split with seed 42. Fit preprocessing within each training fold. Tune all five required models with five-fold stratified cross-validation. Select by tuned CV macro-F1 and evaluate each tuned model once on the held-out test set. Record class order, parameters and results with the fitted pipelines.
+- Treat URLs as inert text. Never visit suspicious sites during analysis. Load only trusted project models. Keep uploads and secrets out of version control.
+- Preserve original datasets and historical experiments. Record provenance, seeds, sampling rules, exclusions and reasons. Never silently remove hard cases or outliers to improve scores.
+- Never relabel from appearance, heuristics or predictions alone. Flag disputes for independent verification.
+- Support configurable dataset paths and sample or full runs. Design for the full dataset without major rewrites.
+- Use one ordered feature schema and the same extraction logic for training and inference.
 
-Test schema validation, preprocessing, URL features and file extraction. Report commands actually run and their results. Load only trusted project models. Keep uploaded files and secrets out of version control.
+## Evaluation
+
+- Follow the phase evaluation protocol. Preserve the course baseline of stratified 70/30 with seed 42. Random stratification alone cannot establish performance on new sites. Check equivalent addresses and host/domain overlap across splits and folds.
+- Reserve an independent final test set before development decisions. Never use it to guide cleanup, sampling, feature selection, tuning, calibration, thresholds or ensemble selection. Treat previously consulted sets as exploratory.
+- Fit learned preprocessing, sampling and feature selection inside training folds. Use only training-side validation or out-of-fold predictions for model and decision rules. Keep calibration examples separate from their base fit.
+- Tune all five course models on the same five stratified training folds. Select by tuned mean CV macro-F1. Freeze choices before evaluating each tuned model once on the final holdout.
+- Save fitted pipelines, class and feature order, parameters and results. Report per-class performance, false positives, false negatives and external generalization alongside aggregate metrics. State coverage gaps.
+
+## Verification
+
+- Test schema validation, preprocessing, URL features, file extraction and affected prediction paths. Check split integrity and train/inference parity.
+- Never fabricate data, metrics, test results or evidence. Separate confirmed defects, suspicions and methodological limitations.
+- Report changes, commands actually executed, results, limitations and unresolved issues. Identify checks skipped and why.
