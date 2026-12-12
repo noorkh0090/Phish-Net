@@ -4,7 +4,11 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
-- [x] **DONE** Phase 8 [shared scans, exports and session training](README.md#local-setup) and [section 11 comparison](notebooks/train_and_test.ipynb). Verified both modes, all four input paths, CSV exports, Standard session training, Plus controls and 61 tests. Exactly 30 development fits. Keep production unchanged pending review.
+- [x] **DONE** Phase 9 [optimization and refit, section 12](notebooks/train_and_test.ipynb), [five models](artifacts/models/), [results](artifacts/results.json), [importance](report/feature-importance.png) and [optional pair](notebooks/xgboost_random_forest.ipynb). Frozen 40,000 rows and 18 features. Seed 42 with the same 28,000 training rows, median imputation and scaling inside each fold. Evaluated 11 configurations including the five prior grid winners. No feature, weighting, dataset or interface changes.
+- XGBoost won mean course CV macro-F1 with 0.809599 versus 0.809545 before. Depth 6, 300 trees, learning rate 0.15. Four other models retained their settings. Historical test F1 fell to 0.81063. Grouped F1 was 0.70459 with 3,004 malicious passes. All 934 target rows remained in Fold 3. No independent external claim.
+- Executed in fresh kernels via jupyter_client, checked the five staged pipelines, compared the saved results table in both modes with AppTest, then verified local phish and phishplus scans, results and the Plus pair using the Streamlit agent API. Fixed float rounding in returned probabilities and Windows export permissions. phishtest passed all 61 tests. git diff --check passed. Live deployment remains unverified.
+
+- [x] **DONE** Phase 8 [shared scans, exports and session training](README.md#local-setup) and [section 11 comparison](notebooks/train_and_test.ipynb). Verified both modes, all four input paths, CSV exports, Standard session training, Plus controls and 61 tests. Exactly 30 development fits. Phase 9 retains the 18 inputs and updates the fitted pipelines.
 
 - [x] **DONE** Phase 7 [model and feature review](docs/FEATURE_VALIDATION.md#phase-7-review) and [URL-only feature extraction](streamlit_app.py). Verified both local modes and 61 tests. Phase 8 supersedes the earlier training layout. See Phase 8 for the executed comparison.
 

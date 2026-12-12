@@ -113,7 +113,9 @@ def predict_url(root: Path, model_name: str, url: str) -> tuple[str, dict[str, f
     predicted_id = int(pipeline.predict(frame)[0])
     probabilities = {}
     if hasattr(pipeline, "predict_proba"):
-        scores = pipeline.predict_proba(frame)[0]
+        # Normalize float32 rounding drift only in the returned probability map.
+        scores = pipeline.predict_proba(frame)[0].astype(float)
+        scores /= scores.sum()
         probabilities = {
             results["class_order"][int(label)]: float(score)
             for label, score in zip(pipeline.classes_, scores, strict=True)
