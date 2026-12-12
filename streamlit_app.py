@@ -20,6 +20,7 @@ from src.model_runtime import (
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 EXTENDED = "--plus" in sys.argv[1:]
+TRAINING_TAB = "Tuning lab" if EXTENDED else "Train model"
 
 
 def show_demo_sign_in() -> bool:
@@ -164,36 +165,41 @@ def reset_lab_upload() -> None:
         st.session_state.pop(key, None)
 
 
-def tuning_view() -> None:
+def training_view() -> None:
     from src.tuning import FAST_TRAIN_ROWS, PARAMETERS, Choice, fit_experiment, training_features, training_rows
 
-    st.subheader("Tuning lab")
+    st.subheader(TRAINING_TAB)
     st.caption("Train and scan using your own data. Upload a labeled CSV with url and type columns.")
     upload = st.file_uploader("Training CSV", type=["csv"], key="lab-upload", on_change=reset_lab_upload)
     model_name = st.selectbox("Algorithm", list(PARAMETERS), key="lab-model")
     rules = PARAMETERS[model_name]
     ready = upload is not None or "lab_data" in st.session_state
     with st.form(f"lab-settings-{model_name}"):
-        mode = st.radio("Training size", [f"Quick sample (up to {FAST_TRAIN_ROWS:,} training rows)", "Full training partition"],
-                        horizontal=True, key="lab-training-size")
-        st.caption("A stratified 30% of the uploaded data is reserved. Quick mode samples from the training partition.")
-        params = {}
-        columns = st.columns(2)
-        for index, (name, rule) in enumerate(rules.items()):
-            with columns[index % len(columns)]:
-                key = f"lab-param-{model_name}-{name}"
-                if isinstance(rule, Choice):
-                    params[name] = st.selectbox(
-                        rule.label, rule.options, index=rule.options.index(rule.default), key=key,
-                        format_func=lambda value: {None: "Default", True: "Enabled", False: "Disabled"}.get(value, value),
-                    )
-                else:
-                    params[name] = st.number_input(
-                        rule.label, min_value=rule.minimum, max_value=rule.maximum, value=rule.default,
-                        step=rule.step, format="%.6g" if isinstance(rule.step, float) else None, key=key,
-                    )
-                st.caption(rule.note)
-        train = st.form_submit_button("Train experimental model", type="primary", key="lab-train", disabled=not ready)
+        fast = False
+        params = {name: rule.default for name, rule in rules.items()}
+        if EXTENDED:
+            mode = st.radio("Training size", [f"Quick sample (up to {FAST_TRAIN_ROWS:,} training rows)", "Full training partition"],
+                            horizontal=True, key="lab-training-size")
+            st.caption("A stratified 30% of the uploaded data is reserved. Quick mode samples from the training partition.")
+            fast = mode.startswith("Quick")
+            columns = st.columns(2)
+            for index, (name, rule) in enumerate(rules.items()):
+                with columns[index % len(columns)]:
+                    key = f"lab-param-{model_name}-{name}"
+                    if isinstance(rule, Choice):
+                        params[name] = st.selectbox(
+                            rule.label, rule.options, index=rule.options.index(rule.default), key=key,
+                            format_func=lambda value: {None: "Default", True: "Enabled", False: "Disabled"}.get(value, value),
+                        )
+                    else:
+                        params[name] = st.number_input(
+                            rule.label, min_value=rule.minimum, max_value=rule.maximum, value=rule.default,
+                            step=rule.step, format="%.6g" if isinstance(rule.step, float) else None, key=key,
+                        )
+                    st.caption(rule.note)
+        else:
+            st.caption("Train with fixed settings on the full 70% training split. The remaining 30% stays reserved. Your model is temporary and runs on this tab only.")
+        train = st.form_submit_button("Train model", type="primary", key="lab-train", disabled=not ready)
 
     if not ready:
         st.info("Upload a training CSV to enable fitting.")
@@ -207,7 +213,6 @@ def tuning_view() -> None:
                 if "lab_data" not in st.session_state:
                     st.session_state["lab_data"] = (upload.name, *training_rows(upload.getvalue()))
                 _, rows, _, _ = st.session_state["lab_data"]
-                fast = mode.startswith("Quick")
                 cached = st.session_state.get("lab_features")
                 if cached is None or cached[0] != fast:
                     cached = (fast, *training_features(rows, fast))
@@ -219,7 +224,7 @@ def tuning_view() -> None:
                 "rows": len(features), "seconds": perf_counter() - started,
             }
     except (OSError, ValueError, RuntimeError) as error:
-        st.error(f"The experiment could not be prepared: {error}")
+        st.error(f"Training could not be prepared: {error}")
         return
 
     if "lab_data" in st.session_state:
@@ -233,15 +238,16 @@ def tuning_view() -> None:
         st.info("Train a model with these settings to enable scanning.")
         return
 
-    st.caption(f"Active experiment · {model_name} · {active['rows']:,} fitted rows · {active['seconds']:.2f}s")
-    with st.expander("Applied settings"):
-        st.write(active["params"])
+    st.caption(f"Active model · {model_name} · {active['rows']:,} fitted rows · {active['seconds']:.2f}s")
+    if EXTENDED:
+        with st.expander("Applied settings"):
+            st.write(active["params"])
     scan = scan_input("lab-scan")
     if scan is None:
         return
     _, items = scan
     try:
-        with st.spinner("Scanning with your experimental model..."):
+        with st.spinner("Scanning with your trained model..."):
             labels = predict_fitted_urls(active["pipeline"], active["classes"], [item.url for item in items])
     except (OSError, ValueError, KeyError, RuntimeError) as error:
         st.error(f"The scan could not complete: {error}")
@@ -249,7 +255,7 @@ def tuning_view() -> None:
     st.dataframe(pd.DataFrame({
         "URL": [item.url for item in items],
         "Source": [item.source for item in items],
-        "Experimental prediction": [label if label is not None else "Invalid URL" for label in labels],
+        "Trained model prediction": [label if label is not None else "Invalid URL" for label in labels],
     }), hide_index=True)
 
 
@@ -393,16 +399,15 @@ if not show_demo_sign_in():
     st.stop()
 
 st.title("🛡️ Phish-Net")
-sections = ["Predict", "Data and results"]
-if EXTENDED:
-    sections.append("Tuning lab")
-predict_tab, data_tab, *extra = st.tabs(sections, key="main-tab", on_change="rerun")
+predict_tab, data_tab, training_tab = st.tabs(
+    ["Predict", "Data and results", TRAINING_TAB], key="main-tab", on_change="rerun"
+)
 if predict_tab.open:
     with predict_tab:
         prediction_view()
 if data_tab.open:
     with data_tab:
         data_view()
-if extra and extra[0].open:
-    with extra[0]:
-        tuning_view()
+if training_tab.open:
+    with training_tab:
+        training_view()

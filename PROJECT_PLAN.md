@@ -4,8 +4,8 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
-- [x] **DONE** Phase 6 [Standard and Plus modes](README.md#local-setup). Direct deployment defaults to Standard. Both modes verified locally with all 61 suite tests passing.
-- [ ] Phase 6 [paired grouped validation](notebooks/train_and_test.ipynb) section 10 awaits the development assignment.
+- [x] **DONE** Phase 6 [Standard and Plus modes](README.md#local-setup). Direct deployment defaults to Standard with [session training](streamlit_app.py) at fixed settings. Both modes verified locally with all 61 suite tests passing.
+- [x] **DONE** Phase 6 [paired grouped validation](notebooks/train_and_test.ipynb) section 10. Retain unweighted 18 inputs. B improved every fold but lacks benign executable coverage. C increased false alerts and malicious passes.
 
 - [x] **DONE** [Core, extended and test commands](README.md#local-setup) and [EDA sections 6 and 7](notebooks/eda.ipynb). Verified both app modes, saved pipelines and 61 tests. All 934 Fold 3 addresses retained. No retraining.
 
@@ -61,6 +61,7 @@ Keep the Predict and Data and results tabs in `streamlit_app.py`. In the default
 | 1. Sign in | Enter any name and a made-up password to continue through the demo screen. Manage access to the deployed app in the hosting platform. |
 | 2. Predict | Enter manual features or scan a URL. Plus Mode also scans CSV, text-based PDF and TXT files. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. |
 | 3. Data and results | Select the sample or upload a labeled CSV to preview the dataset and class balance. Show saved CV and test results side by side, the selected model's confusion matrix and ROC curves, and feature-importance charts. |
+| 4. Train model (Standard) | Train a temporary classifier with fixed settings from a labeled upload and predict one URL. |
 | 4. Tuning lab (Plus) | Upload a labeled CSV, select one of the five models, adjust its settings, train an experimental fit and scan URLs. |
 
 ## Team progress
