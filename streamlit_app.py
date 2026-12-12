@@ -42,7 +42,7 @@ def show_demo_sign_in() -> bool:
 
 
 def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
-    mode = st.radio("Input", ["URL", "File"], horizontal=True, key=f"{key}-mode") if EXTENDED else "URL"
+    mode = st.radio("Input", ["URL", "File"], horizontal=True, key=f"{key}-mode")
     if mode == "URL":
         url = st.text_input("URL", key=f"{key}-url").strip()
         submitted = st.button("Scan", key=f"{key}-button", type="primary", disabled=not url)
@@ -67,7 +67,11 @@ def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
             elif extension == ".pdf":
                 items = extract_urls_from_pdf(content)
             else:
-                items = extract_urls_from_text(content.decode("utf-8-sig"))
+                items = [
+                    item
+                    for number, line in enumerate(content.decode("utf-8-sig").splitlines(), 1)
+                    for item in extract_urls_from_text(line, f"line {number}")
+                ]
         except (UnicodeDecodeError, ValueError, RuntimeError) as error:
             st.error(f"The file could not be scanned: {error}")
             return
@@ -102,34 +106,39 @@ def prediction_view() -> None:
         st.error(f"The scan could not complete: {error}")
         return
 
+    results = pd.DataFrame({
+        "URL": urls,
+        "Source": [item.source for item in items],
+        "Predicted class": [label if label is not None else "Invalid URL" for label in primary],
+    })
     if mode == "URL":
         if primary[0] is None:
             st.error("Invalid URL. Enter a web address with a valid hostname.")
             return
-        if primary[0] == "benign":
-            st.info("Predicted class: benign")
-        else:
-            st.warning(f"Predicted class: {primary[0]}")
+        message = st.info if primary[0] == "benign" else st.warning
+        message(f"Predicted class: {primary[0]}")
     else:
-        st.dataframe(pd.DataFrame({
-            "URL": [item.url for item in items],
-            "Source": [item.source for item in items],
-            "Predicted class": [label if label is not None else "Invalid URL" for label in primary],
-        }), hide_index=True)
+        st.dataframe(results, hide_index=True)
+
     if use_ensemble:
         st.caption(f"Combined prediction from {ENSEMBLE_NAME}.")
-        return
+    else:
+        st.caption(f"Primary prediction from {winner}, selected by cross-validation.")
+        results = results.assign(**predictions)
+        with st.expander("Predictions from all five models"):
+            if mode == "URL":
+                details = pd.DataFrame({"Model": list(predictions),
+                                        "Predicted class": [labels[0] for labels in predictions.values()]})
+            else:
+                details = results.drop(columns="Predicted class")
+            st.dataframe(details, hide_index=True)
 
-    st.caption(f"Primary prediction from {winner}, selected by cross-validation.")
-
-    with st.expander("Predictions from all five models"):
-        if mode == "URL":
-            details = pd.DataFrame({"Model": list(predictions),
-                                    "Predicted class": [labels[0] for labels in predictions.values()]})
-        else:
-            details = pd.DataFrame({"URL": [item.url for item in items],
-                                    "Source": [item.source for item in items], **predictions})
-        st.dataframe(details, hide_index=True)
+    # Keep spreadsheet programs from interpreting untrusted URL text as formulas.
+    export = results.copy()
+    risky = export.URL.str.match(r"\s*[=+@-]")
+    export.loc[risky, "URL"] = "'" + export.loc[risky, "URL"]
+    st.download_button("Download results CSV", export.to_csv(index=False).encode("utf-8-sig"),
+                       file_name="predictions.csv", mime="text/csv", on_click="ignore")
 
 
 def reset_lab_upload() -> None:
@@ -140,33 +149,37 @@ def reset_lab_upload() -> None:
 def training_view() -> None:
     from src.tuning import FAST_TRAIN_ROWS, PARAMETERS, Choice, fit_experiment, training_features, training_rows
 
-    st.subheader("Tuning lab")
+    st.subheader("Train model")
     st.caption("Train and scan using your own data. Upload a labeled CSV with url and type columns.")
     upload = st.file_uploader("Training CSV", type=["csv"], key="lab-upload", on_change=reset_lab_upload)
     model_name = st.selectbox("Algorithm", list(PARAMETERS), key="lab-model")
     rules = PARAMETERS[model_name]
     ready = upload is not None or "lab_data" in st.session_state
     with st.form(f"lab-settings-{model_name}"):
-        params = {}
-        mode = st.radio("Training size", [f"Quick sample (up to {FAST_TRAIN_ROWS:,} training rows)", "Full training partition"],
-                        horizontal=True, key="lab-training-size")
-        st.caption("A stratified 30% of the uploaded data is reserved. Quick mode samples from the training partition.")
-        fast = mode.startswith("Quick")
-        columns = st.columns(2)
-        for index, (name, rule) in enumerate(rules.items()):
-            with columns[index % len(columns)]:
-                key = f"lab-param-{model_name}-{name}"
-                if isinstance(rule, Choice):
-                    params[name] = st.selectbox(
-                        rule.label, rule.options, index=rule.options.index(rule.default), key=key,
-                        format_func=lambda value: {None: "Default", True: "Enabled", False: "Disabled"}.get(value, value),
-                    )
-                else:
-                    params[name] = st.number_input(
-                        rule.label, min_value=rule.minimum, max_value=rule.maximum, value=rule.default,
-                        step=rule.step, format="%.6g" if isinstance(rule.step, float) else None, key=key,
-                    )
-                st.caption(rule.note)
+        fast = False
+        params = {name: rule.default for name, rule in rules.items()}
+        if EXTENDED:
+            mode = st.radio("Training size", [f"Quick sample (up to {FAST_TRAIN_ROWS:,} training rows)", "Full training partition"],
+                            horizontal=True, key="lab-training-size")
+            st.caption("A stratified 30% of the uploaded data is reserved. Quick mode samples from the training partition.")
+            fast = mode.startswith("Quick")
+            columns = st.columns(2)
+            for index, (name, rule) in enumerate(rules.items()):
+                with columns[index % len(columns)]:
+                    key = f"lab-param-{model_name}-{name}"
+                    if isinstance(rule, Choice):
+                        params[name] = st.selectbox(
+                            rule.label, rule.options, index=rule.options.index(rule.default), key=key,
+                            format_func=lambda value: {None: "Default", True: "Enabled", False: "Disabled"}.get(value, value),
+                        )
+                    else:
+                        params[name] = st.number_input(
+                            rule.label, min_value=rule.minimum, max_value=rule.maximum, value=rule.default,
+                            step=rule.step, format="%.6g" if isinstance(rule.step, float) else None, key=key,
+                        )
+                    st.caption(rule.note)
+        else:
+            st.caption("Train with fixed settings on 70% of usable rows. The remaining 30% stays reserved.")
         train = st.form_submit_button("Train model", type="primary", key="lab-train", disabled=not ready)
 
     if not ready:
@@ -207,8 +220,9 @@ def training_view() -> None:
         return
 
     st.caption(f"Active model · {model_name} · {active['rows']:,} fitted rows · {active['seconds']:.2f}s")
-    with st.expander("Applied settings"):
-        st.write(active["params"])
+    if EXTENDED:
+        with st.expander("Applied settings"):
+            st.write(active["params"])
     scan = scan_input("lab-scan")
     if scan is None:
         return
@@ -275,34 +289,16 @@ def roc_view(model_name: str, test: dict, class_order: list[str]) -> None:
 
 def data_view() -> None:
     st.subheader("Data and results")
-    source = st.radio("Dataset", ["Sample", "Upload labeled CSV"], horizontal=True)
-    if source == "Sample":
-        frame = load_data(str(PROJECT_ROOT / WORKING_SAMPLE_PATH))
-    else:
-        uploaded = st.file_uploader("Labeled URL CSV", type=["csv"], key="labeled-csv")
-        if uploaded is None:
-            st.info("Upload a CSV with `url` and `type` columns.")
-            return
-        try:
-            frame = pd.read_csv(uploaded)
-        except pd.errors.ParserError as error:
-            st.error(f"The CSV could not be read: {error}")
-            return
-        missing = {"url", "type"} - set(frame.columns)
-        if missing:
-            st.error("Missing required column(s): " + ", ".join(sorted(missing)))
-            return
-
+    frame = load_data(str(PROJECT_ROOT / WORKING_SAMPLE_PATH))
     st.write(f"{len(frame):,} rows")
     st.dataframe(frame.head(20), alt="Preview of the selected URL dataset")
-    if "type" in frame.columns:
-        counts = frame["type"].value_counts()
-        fig, axis = plt.subplots()
-        counts.plot(kind="bar", ax=axis)
-        axis.set_xlabel("Class")
-        axis.set_ylabel("Rows")
-        st.pyplot(fig)
-        st.dataframe(counts.rename("count"))
+    counts = frame["type"].value_counts()
+    fig, axis = plt.subplots()
+    counts.plot(kind="bar", ax=axis)
+    axis.set_xlabel("Class")
+    axis.set_ylabel("Rows")
+    st.pyplot(fig)
+    st.dataframe(counts.rename("count"))
 
     try:
         saved = load_results(PROJECT_ROOT)
@@ -366,16 +362,15 @@ if not show_demo_sign_in():
     st.stop()
 
 st.title("🛡️ Phish-Net")
-sections = ["Predict", "Data and results"]
-if EXTENDED:
-    sections.append("Tuning lab")
-predict_tab, data_tab, *extra = st.tabs(sections, key="main-tab", on_change="rerun")
+predict_tab, data_tab, training_tab = st.tabs(
+    ["Predict", "Data and results", "Train model"], key="main-tab", on_change="rerun"
+)
 if predict_tab.open:
     with predict_tab:
         prediction_view()
 if data_tab.open:
     with data_tab:
         data_view()
-if extra and extra[0].open:
-    with extra[0]:
+if training_tab.open:
+    with training_tab:
         training_view()

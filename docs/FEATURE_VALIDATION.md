@@ -218,7 +218,9 @@ The 6,827 mixed-vector rows concern the full 40,000-row snapshot. Among the same
 
 The three middle columns partition passes. Compact adds 481 passes, 454 in one group. Even outside that group it adds 27 and the overall phishing tradeoff remains. Suffix improves macro-F1 in every fold but adds 245 passes. Keep 18 active pending validation.
 
-### Proposed comparison pending approval
+### Phase 7 comparison proposal
+
+Executed in [Phase 8, section 11](../notebooks/train_and_test.ipynb). The original 18 inputs remain active.
 
 Use section 9 in a fresh kernel with the same pinned offline PSL, seed 42, unchanged eligibility, all 934 rows, identical grouped folds and fold-local preprocessing. Reuse the three existing controls. For each representation try two one-factor changes to the fixed XGBoost settings, depth 4 alone and min_child_weight 5 alone. Shallower trees limit interactions and larger child support discourages narrow splits. Neither guarantees recovery on an unseen host. No new inputs, weighting, thresholds or ensemble changes.
 
