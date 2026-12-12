@@ -4,6 +4,8 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
+- [x] **DONE** Phase 2 [data quality and collision analysis](docs/DATA_QUALITY_AND_COLLISIONS.md). Compared URL-only candidates on grouped training rows and simulated exclusions in memory. No deployment changes.
+
 - [x] **DONE** Repository cleanup and path checks. Verified the [feature export](src/feature_extractor.py) against all 40,000 rows, checked the [compressed forest](artifacts/models/random_forest.joblib) for prediction parity and ran the [39 tests](tests/) and local Streamlit smoke checks.
 
 - [x] **DONE** Project setup and Streamlit entrypoint. [Setup](README.md) The final dependency sync is tracked below.
