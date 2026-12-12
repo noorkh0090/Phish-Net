@@ -12,11 +12,11 @@ def _run(*args):
 
 
 def phish():
-    return _run("streamlit", "run", "streamlit_app.py", *sys.argv[1:], "--", "--core")
+    return _run("streamlit", "run", "streamlit_app.py", *sys.argv[1:])
 
 
 def phishplus():
-    return _run("streamlit", "run", "streamlit_app.py", *sys.argv[1:])
+    return _run("streamlit", "run", "streamlit_app.py", *sys.argv[1:], "--", "--plus")
 
 
 def phishtest():

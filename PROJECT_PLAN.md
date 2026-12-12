@@ -4,6 +4,9 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
+- [x] **DONE** Phase 6 [Standard and Plus modes](README.md#local-setup). Direct deployment defaults to Standard. Both modes verified locally with all 61 suite tests passing.
+- [ ] Phase 6 [paired grouped validation](notebooks/train_and_test.ipynb) section 10 awaits the development assignment.
+
 - [x] **DONE** [Core, extended and test commands](README.md#local-setup) and [EDA sections 6 and 7](notebooks/eda.ipynb). Verified both app modes, saved pipelines and 61 tests. All 934 Fold 3 addresses retained. No retraining.
 
 - [x] **DONE** Phase 4 [EDA section 5](notebooks/eda.ipynb) and [training section 9](notebooks/train_and_test.ipynb). Compared the same five grouped folds with 18, 19 and 23 inputs. Fold 3 retained its 934-row group. Keep 18 deployed. Suffix length improved every fold's F1 but added 245 malicious passes.
@@ -51,14 +54,14 @@ Phish-Net/
 
 ## Streamlit interface
 
-Keep the Predict and Data and results tabs in `streamlit_app.py`. In the default Predict mode, the five saved pipelines score every URL and the CV winner supplies the primary prediction. Only phishplus and direct deployment expose the pair and Tuning lab. The XGBoost + Random Forest option loads the separately trained pair and returns one combined prediction per URL. Each tab renders when selected. The Tuning lab fits a temporary model using the user's labeled CSV and scans the supplied URLs with that fitted model.
+Keep the Predict and Data and results tabs in `streamlit_app.py`. In the default Predict mode, the five saved pipelines score every URL and the CV winner supplies the primary prediction. Direct deployment and phish use Standard Mode. Only phishplus or an explicit --plus app argument enables file scans, the pair and Tuning lab. The XGBoost + Random Forest option loads the separately trained pair and returns one combined prediction per URL. Each tab renders when selected. The Tuning lab fits a temporary model using the user's labeled CSV and scans the supplied URLs with that fitted model.
 
 | Screen | What the user can do |
 | --- | --- |
 | 1. Sign in | Enter any name and a made-up password to continue through the demo screen. Manage access to the deployed app in the hosting platform. |
-| 2. Predict | Paste a URL or upload a CSV, text-based PDF or TXT file and select Scan. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. |
+| 2. Predict | Enter manual features or scan a URL. Plus Mode also scans CSV, text-based PDF and TXT files. Show the primary class for each URL and its source row/page where applicable. Expand the results to compare all five predictions. |
 | 3. Data and results | Select the sample or upload a labeled CSV to preview the dataset and class balance. Show saved CV and test results side by side, the selected model's confusion matrix and ROC curves, and feature-importance charts. |
-| 4. Tuning lab | Upload a labeled CSV, select one of the five models, adjust its settings, train an experimental fit and scan URLs. |
+| 4. Tuning lab (Plus) | Upload a labeled CSV, select one of the five models, adjust its settings, train an experimental fit and scan URLs. |
 
 ## Team progress
 
@@ -129,7 +132,7 @@ Keep the Predict and Data and results tabs in `streamlit_app.py`. In the default
 - **DONE** [Course workflow](notebooks/train_and_test.ipynb), sections 1-8. Ordered numeric inputs, encoded target, fold-local median imputation and standard scaling, seed 42 stratified 70/30, five shared stratified folds, accuracy and F1 means and population SD, five algorithms and GridSearchCV. Mean validation macro-F1 selects the winner. Historical CV versus test tables, precision, recall, confusion matrices, ROC/AUC and importance plots are available. The reused test results are exploratory.
 - **DONE** [Grouped comparison](notebooks/train_and_test.ipynb), section 9. Supplemental development evaluation only. Optional [ensemble](notebooks/xgboost_random_forest.ipynb) remains separate. [Saved models](artifacts/models/) load without fitting.
 - **Partial** [Streamlit](streamlit_app.py) supports sample selection and upload, saved predictions, model selection for results and lab training, confusion matrices, ROC and importance. The default scan uses all five models. The optional pair is separate.
-- [ ] **Missing** Add manual numeric feature entry and prediction to Streamlit in an authorized UI phase. [predict_manual](src/model_runtime.py) exists, but there is no input form. Verify single-model selection for this path.
+- [x] **DONE** [Manual numeric feature entry](streamlit_app.py) uses the selected saved pipeline in both modes. Verified all five saved models in Standard and Random Forest in Plus.
 - **Partial** Source, [README](README.md), [requirements](requirements.txt) and initial deployment link exist. Current online release, instructor access and publication of local changes remain unverified. Missing final media and documents are tracked below.
 
 ## Course submission checklist

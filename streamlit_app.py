@@ -7,18 +7,19 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from src.feature_extractor import WORKING_SAMPLE_PATH
+from src.feature_extractor import FEATURE_COLUMNS, WORKING_SAMPLE_PATH, extract_features
 from src.feature_importance import importance_pairs, plot_importance
 from src.file_extractor import (
     ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text,
 )
 from src.model_runtime import (
-    ENSEMBLE_NAME, load_results, predict_ensemble_urls, predict_fitted_urls, predict_urls,
+    ENSEMBLE_NAME, TRUSTED_MODEL_FILES, load_results, predict_ensemble_urls, predict_fitted_urls,
+    predict_manual, predict_urls,
 )
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-EXTENDED = "--core" not in sys.argv[1:]
+EXTENDED = "--plus" in sys.argv[1:]
 
 
 def show_demo_sign_in() -> bool:
@@ -41,7 +42,7 @@ def show_demo_sign_in() -> bool:
 
 
 def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
-    mode = st.radio("Input", ["URL", "File"], horizontal=True, key=f"{key}-mode")
+    mode = st.radio("Input", ["URL", "File"], horizontal=True, key=f"{key}-mode") if EXTENDED else "URL"
     if mode == "URL":
         url = st.text_input("URL", key=f"{key}-url").strip()
         submitted = st.button("Scan", key=f"{key}-button", type="primary", disabled=not url)
@@ -76,8 +77,35 @@ def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
     return mode, items
 
 
+def manual_view() -> None:
+    st.caption("Edit the 18 raw values for example.org or enter your own. The saved pipeline applies scaling.")
+    defaults = extract_features("example.org")
+    with st.form("manual"):
+        model = st.selectbox("Saved model", list(TRUSTED_MODEL_FILES), key="manual-model")
+        columns = st.columns(3)
+        values = {}
+        for i, name in enumerate(FEATURE_COLUMNS):
+            ratio = name == "digit_ratio"
+            binary = name.startswith(("host_is_", "host_has_", "has_"))
+            values[name] = columns[i % 3].number_input(
+                name, min_value=0.0 if ratio else 0,
+                max_value=1.0 if ratio else 1 if binary else None,
+                value=float(defaults[name]) if ratio else int(defaults[name]),
+                step=0.001 if ratio else 1, format="%.6f" if ratio else "%d",
+            )
+        if st.form_submit_button("Predict from features"):
+            try:
+                label, _ = predict_manual(PROJECT_ROOT, model, values)
+                st.write(f"{model} predicted class: {label}")
+            except (OSError, ValueError, KeyError, RuntimeError) as error:
+                st.error(f"Prediction failed: {error}")
+
+
 def prediction_view() -> None:
     st.subheader("Predict")
+    if st.radio("Input method", ["Scan", "Manual features"], horizontal=True, key="method") == "Manual features":
+        manual_view()
+        return
     use_ensemble = EXTENDED and st.segmented_control(
         "Prediction mode", ["All five models", ENSEMBLE_NAME],
         default="All five models", key="prediction-mode",
