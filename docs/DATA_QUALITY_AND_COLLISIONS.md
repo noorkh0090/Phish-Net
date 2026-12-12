@@ -6,14 +6,14 @@
 
 At revision 3decb24, used the two active [40k files](../data/README.md) in original order, [Phase 1 grouping](EVALUATION_PROTOCOL.md) and seed 42. Full-snapshot counts verify the prior audit only. Every new feature comparison, example and recommendation uses the same 27,913 grouped training IDs (8,776 benign, 6,387 defacement, 7,282 phishing, 5,468 malware). The 12,087 grouped outer rows never entered candidate extraction or selection. No new split, network access to URLs, label edits, exports or model changes.
 
-From the repository root:
+Historical commands for revision 9e8a6bf. Current checks are in section 5 of [EDA](../notebooks/eda.ipynb).
 
 ```powershell
 .venv\Scripts\python.exe -B -m src.collision_analysis
 .venv\Scripts\python.exe -B -m unittest discover -s tests
 ```
 
-All 54 tests passed, including seven [new tests](../tests/test_collision_analysis.py). Additional read-only Python stdin checks used the same [audit and experiment functions](../src/collision_analysis.py) for the issue ledger, address multiplicity, examples, single-column removals and compact subsets. To reproduce a subset, select FEATURE_COLUMNS plus the named columns from the final frame, then call summarize with raw.type.loc[train]. No labels enter candidates. All reported class tuples use **benign / defacement / phishing / malware**.
+All 54 tests passed, including seven [new tests](../tests/test_collision_analysis.py). Additional read-only Python stdin checks used the same [audit and experiment functions](../src/collision_analysis.py) for the issue ledger, address multiplicity, examples, single-column removals and compact subsets. For a subset, pass training URLs and the desired column list to feature_frame, then call collisions with the aligned labels. No labels enter candidates. All reported class tuples use **benign / defacement / phishing / malware**.
 
 ## Quality audit of 40,000 rows
 

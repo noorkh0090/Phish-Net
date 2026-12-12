@@ -9,6 +9,13 @@
 - Prioritize correctness, simplicity, readability and maintainability. Write the minimum necessary code. Reuse existing functions and avoid duplication, wrappers and speculative abstractions.
 - Keep Streamlit views thin and shared logic in small descriptive functions in src/. Prefer dependencies declared in pyproject.toml. Justify additions and update uv.lock and requirements.txt together.
 
+## Academic workflow
+
+- Prefer the existing Jupyter notebooks for exploration, preprocessing, experiments, training, evaluation, importance and charts. Explain each step in concise English Markdown and verify fresh-kernel execution.
+- Keep only reusable or production-critical logic in Python modules. Share implementations across notebooks and the app. Avoid one-off scripts. Retire obsolete files only after preserving reproducible results, logic and test coverage.
+- Prefer the minimum effective feature set. Report each fold alongside aggregate accuracy and F1. Never remove hard examples or folds to improve scores.
+- Preserve all mandatory assignment functionality and deliverables in PROJECT_PLAN.md, including manual feature prediction. Grouped validation supplements the mandatory stratified protocol. Ensembles are optional.
+
 ## Data integrity
 
 - Treat URLs as inert text. Never visit suspicious sites during analysis. Load only trusted project models. Keep uploads and secrets out of version control.

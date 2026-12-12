@@ -49,16 +49,11 @@ Baseline `8ec38ab`. Read-only diagnostics on the active 40,000 URLs and trusted 
 
 ### 5. Source shift — High · Confirmed
 
-**Problem and evidence.** Explicit HTTP(S) occurs on 1,109/12,529 benign and 9,075/9,075 defacement URLs. [Extraction](../src/feature_extractor.py) strips this prefix. Other source cues may persist. The [PhiUSIIL experiment](../notebooks/phiusiil_40k.ipynb) has root-only benign examples. Replaying its local 12,000-row binary split with the current saved models gave:
-
-| Model | False alerts / 6,000 | Phishing passes / 6,000 | Exact phishing / 6,000 |
-|---|---:|---:|---:|
-| XGBoost | 5,001 | 846 | 4,983 |
-| Weighted pair | 4,880 | 813 | 5,060 |
+**Problem and evidence.** Explicit HTTP(S) occurs on 1,109/12,529 benign and 9,075/9,075 defacement URLs. [Extraction](../src/feature_extractor.py) strips this prefix. Other source cues may persist. The [retired binary source](../data/README.md#historical-source-check) had no benign interior pages.
 
 **Impact.** Severe homepage false alarms on this source. The sample cannot measure benign interior pages or four-class deployment performance. Prefix prevalence alone does not establish feature leakage.
 
-**Minimal solution.** Evaluate independent sources by class, homepage versus interior, URL form and host novelty. Keep this binary panel diagnostic.
+**Minimal solution.** Evaluate independent sources by class, homepage versus interior, URL form and host novelty.
 
 ### 6. Invalid hosts and file parsing — Medium · Confirmed
 

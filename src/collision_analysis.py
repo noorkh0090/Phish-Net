@@ -1,9 +1,8 @@
-"""Offline representation experiments. No model fitting or artifact writes."""
+"""Shared offline URL feature, quality and collision checks."""
 
 from collections import Counter
 from math import fsum, log2
 import re
-from time import perf_counter
 from urllib.parse import urlsplit
 
 import numpy as np
@@ -12,7 +11,7 @@ import pandas as pd
 from src.evaluation import comparison_keys, development_splits, domain_host, registrable_domains
 from src.feature_extractor import (
     CLASSES, CONTROL, FEATURE_COLUMNS, WORKING_SAMPLE_PATH, _address_text,
-    _split_address_text, extract_features,
+    _split_address_text, extract_features, extract_hostname, usable_url,
 )
 
 GROUPS = {
@@ -111,87 +110,61 @@ def quality_flags(raw, stored, keys, base):
     return pd.DataFrame(flags)
 
 
-def experiment(raw, keys, train):
-    """Extract only the supplied development rows, preserving their original indices."""
-    urls = raw.loc[train, "url"]
-    start = perf_counter()
+COMPACT = ["host_entropy", "path_entropy", "suffix_length", "domain_length", "letter_ratio"]
+COMPOSITION = ["vowel_ratio", "consonant_run", "token_count", "unique_ratio", "adjacent_repeats"]
+BASE = list(FEATURE_COLUMNS)
+
+
+def composition(domain):
+    label = domain.partition(".")[0] if domain else ""
+    letters = re.findall("[a-z]", label)
+    return (sum(c in "aeiou" for c in letters) / max(1, len(letters)),
+            max(map(len, re.findall("[b-df-hj-np-tv-z]+", label)), default=0),
+            len(re.findall("[a-z]+|[0-9]+", label)),
+            len(set(label)) / max(1, len(label)),
+            sum(a == b for a, b in zip(label, label[1:])))
+
+
+def feature_frame(urls, columns):
+    """Shared experimental path for a Series of one or many eligible URLs."""
     frame = pd.DataFrame(map(extract_features, urls), index=urls.index)
-    yield "18", frame, perf_counter() - start
-    for group, columns in GROUPS.items():
-        start = perf_counter()
+    if set(columns) - set(BASE):
         domains = [None] * len(urls)
-        if group == "B":
-            hosts = keys.loc[train, "host"].map(domain_host)
+        if set(columns).intersection(GROUPS["B"] + tuple(COMPOSITION)):
+            hosts = urls.map(extract_hostname).map(domain_host)
             lookup = registrable_domains(hosts)
-            domains = hosts.map(lookup.get)
-        values = (candidates(u, d if isinstance(d, str) else None, group)
-                  for u, d in zip(urls, domains, strict=True))
-        extra = pd.DataFrame(values, columns=columns, index=urls.index)
-        frame = pd.concat([frame, extra], axis=1)
-        yield group, frame, perf_counter() - start
+            domains = [lookup.get(h) for h in hosts]
+        for group in GROUPS:
+            if set(columns).intersection(GROUPS[group]):
+                frame[list(GROUPS[group])] = [candidates(u, d, group) for u, d in zip(urls, domains)]
+        if set(columns).intersection(COMPOSITION):
+            frame[COMPOSITION] = list(map(composition, domains))
+    return frame[columns]
 
 
-def audit():
-    raw = pd.read_csv(WORKING_SAMPLE_PATH, keep_default_na=False)
-    data = pd.read_csv(WORKING_SAMPLE_PATH.with_name(WORKING_SAMPLE_PATH.stem + "_features.csv"),
+def homepage_mask(urls):
+    """Bare or root path with no query or fragment, as in Phase 3."""
+    address = urls.str.replace(r"(?i)^(?:https?:)?//", "", regex=True)
+    return address.str.fullmatch(r"[^/?#]+/?")
+
+
+def development_data(source=WORKING_SAMPLE_PATH):
+    raw = pd.read_csv(source, keep_default_na=False)
+    data = pd.read_csv(source.with_name(source.stem + "_features.csv"),
                        keep_default_na=False, float_precision="round_trip")
     if not raw.equals(data[["url", "type"]]):
-        raise ValueError("Feature export is misaligned.")
-    stored = data[list(FEATURE_COLUMNS)]
-    keys = comparison_keys(raw.url, stored)
-    base = pd.DataFrame(map(extract_features, raw.url))
-    flags = quality_flags(raw, stored, keys, base)
-    print(flags.sum())
-    y = pd.Categorical(raw.type, categories=CLASSES).codes
-    (train, outer), _ = development_splits(y, keys.group)
-    if set(keys.group.iloc[train]) & set(keys.group.iloc[outer]):
-        raise AssertionError("Development groups overlap.")
-    return raw, keys, flags, base, train
-
-def summarize(frame, labels):
-    ids, counts, mixed, errors = collisions(frame, labels)
-    sizes = counts.sum(axis=1)
-    affected = counts[mixed].sum()
-    print("features, unique, repeated, mixed, affected, %, errors, ceiling, classes",
-          frame.shape[1], len(counts), int((sizes > 1).sum()), int(mixed.sum()),
-          int(affected.sum()), round(100 * affected.sum() / len(frame), 3), errors,
-          round(100 * (1 - errors / len(frame)), 3), affected.tolist())
-    if frame.shape[1] == 18:
-        present = counts.gt(0).astype(int)
-        print(present.T @ present)
-        for values in (sizes, sizes[mixed]):
-            print(pd.cut(values, [0, 1, 2, 5, 10, 50, np.inf]).value_counts(sort=False).tolist(),
-                  "max", values.max())
-    return ids, ids.isin(mixed.index[mixed])
-
-
-def policies(labels, keys, flags, ids, mixed):
-    masks = {
-        "retain": pd.Series(False, index=labels.index),
-        "duplicate": keys.normalized.duplicated() & ~flags.normalized_conflict,
-        "conflict": flags.address_conflict,
-        "invalid": flags.empty_label | flags.length | flags.hyphen,
-        "mixed": mixed,
-    }
-    shares = labels.value_counts(normalize=True).reindex(CLASSES)
-    for name, mask in masks.items():
-        delta = labels[~mask].value_counts(normalize=True).reindex(CLASSES) - shares
-        print(name, int(mask.sum()), keys.group[mask].nunique(), ids[mask].nunique(),
-              labels[mask].value_counts().reindex(CLASSES, fill_value=0).tolist(),
-              (100 * delta).round(4).tolist())
-
-
-if __name__ == "__main__":
-    raw, keys, flags, base, train = audit()
-    print("Snapshot")
-    ids, mixed = summarize(base, raw.type)
-    policies(raw.type, keys, flags, ids, mixed)
-    labels = raw.type.loc[train]
-    for stage, frame, seconds in experiment(raw, keys, train):
-        print(stage, round(seconds, 3))
-        ids, mixed = summarize(frame, labels)
-        if stage == "18":
-            policies(labels, keys.loc[train], flags.loc[train], ids, mixed)
-        for precision, values in [("6 decimals", frame.round(6)), ("float32", frame.astype("float32"))]:
-            _, counts, mask, errors = collisions(values, labels)
-            print(precision, len(counts), int(mask.sum()), int(counts[mask].sum().sum()), errors)
+        raise ValueError("Misaligned source and export")
+    keys = comparison_keys(raw.url, data)
+    codes = pd.Categorical(raw.type, categories=CLASSES).codes
+    (train, _), folds = development_splits(codes, keys.group)
+    if len(train) != 27913 or not np.array_equal(np.sort(np.concatenate([b for _, b in folds])), train):
+        raise ValueError("Check Phase 1 split")
+    dev = raw.loc[train]
+    conflict = dev.type.groupby(keys.address.loc[train]).transform("nunique").gt(1)
+    invalid = ~dev.url.map(usable_url)
+    print("Conflict IDs", dev.index[conflict].tolist(), "invalid", dev.index[invalid].tolist())
+    eligible = dev.index[~(invalid | conflict)]
+    if len(eligible) != 27889 or invalid.any():
+        raise ValueError("Unexpected eligibility change. Re-audit before comparing runs.")
+    assert data.loc[train, BASE].equals(feature_frame(dev.url, BASE))
+    return dev, eligible, folds, keys.loc[train]

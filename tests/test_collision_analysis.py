@@ -3,8 +3,9 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
+from src.evaluation import verify_psl
 
-from src.collision_analysis import GROUPS, candidates, collisions, entropy, experiment, quality_flags
+from src.collision_analysis import GROUPS, candidates, collisions, entropy, quality_flags, feature_frame, BASE, COMPACT, COMPOSITION, composition
 from src.feature_extractor import FEATURE_COLUMNS, extract_features
 
 
@@ -44,9 +45,11 @@ class CandidateTests(unittest.TestCase):
     @patch("src.collision_analysis.registrable_domains", return_value={"example.org": "example.org"})
     def test_only_development_urls_no_labels_or_outer_rows(self, lookup):
         raw = pd.DataFrame({"url": ["example.org", "https://", "example.org/a"]})
-        keys = pd.DataFrame({"host": ["example.org", None, "example.org"]})
         expected = pd.DataFrame(map(extract_features, raw.url.loc[[2, 0]]), index=[2, 0])
-        for _, frame, _ in experiment(raw, keys, [2, 0]):
+        columns = BASE.copy()
+        for group in GROUPS.values():
+            columns.extend(group)
+            frame = feature_frame(raw.url.loc[[2, 0]], columns)
             pd.testing.assert_frame_equal(frame[list(FEATURE_COLUMNS)], expected)
             self.assertTrue(np.isfinite(frame).all().all())
         self.assertEqual(lookup.call_args.args[0].index.tolist(), [2, 0])
@@ -80,3 +83,25 @@ class CollisionTests(unittest.TestCase):
         flags = quality_flags(raw, stored, keys, base)
         self.assertTrue(flags.loc[0, ["empty_label", "escape", "numeric", "mismatch"]].all())
         self.assertTrue(flags.loc[1, ["port_review", "parse", "unsupported"]].all())
+
+
+class ExperimentalTests(unittest.TestCase):
+    def test_composition(self):
+        self.assertEqual(composition(None), (0, 0, 0, 0, 0))
+        self.assertEqual(composition("abb-22.co.uk"), (1/3, 2, 2, 4/6, 2))
+
+    @patch("src.evaluation.subprocess.check_output", return_value=b"unrecognized list")
+    def test_snapshot_mismatch(self, _):
+        with self.assertRaises(ValueError):
+            verify_psl("test-mismatch")
+
+    @patch("src.collision_analysis.registrable_domains",
+           return_value={"shop.example.co.uk": "example.co.uk"})
+    def test_single_batch_parity(self, _):
+        urls = pd.Series(["https://shop.example.co.uk/a", "192.0.2.1"], index=[4, 7])
+        columns = BASE + COMPACT + COMPOSITION
+        batch = feature_frame(urls, columns)
+        for i in urls.index:
+            pd.testing.assert_frame_equal(feature_frame(urls.loc[[i]], columns), batch.loc[[i]])
+        self.assertEqual(batch.loc[4, "suffix_length"], 5)
+        self.assertEqual(batch.loc[7, "domain_length"], 0)

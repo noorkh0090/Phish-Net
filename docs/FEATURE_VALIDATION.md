@@ -13,7 +13,7 @@ Rechecked the [Phase 2 ledger](DATA_QUALITY_AND_COLLISIONS.md#snapshot-issue-led
 
 ## Protocol and exclusions
 
-The [runner](../src/feature_validation.py) reconstructs the [Phase 1](EVALUATION_PROTOCOL.md) assignment before filtering. Full-snapshot checks are limited to data integrity, grouping and ledger verification. Only grouped training rows enter candidate extraction, collision analysis and validation. No grouped outer predictions or comparisons. No independent four-class panel exists.
+The [development loader](../src/collision_analysis.py) reconstructs the [Phase 1](EVALUATION_PROTOCOL.md) assignment before filtering. Full-snapshot checks are limited to data integrity, grouping and ledger verification. Only grouped training rows enter candidate extraction, collision analysis and validation. No grouped outer predictions or comparisons. No independent four-class panel exists.
 
 The 27,913 development rows contain no confirmed invalid hosts. Quarantine all members of scheme-free groups carrying multiple labels within development. Each address stays in one fold, so validation labels never decide which training members of that address to keep. Eligibility is a retrospective labeled-data policy, unavailable for live inference. No removals for unusual syntax, outliers or collisions.
 
@@ -120,14 +120,14 @@ Each cell contains predicted counts in B / D / P / M order. Read across a run fo
 
 ## Importance
 
-Mean normalized built-in gain across fits versus mean macro-F1 drop in percentage points on a fixed stratified 1,200 examples from each validation fold, three shuffles per column, seed 42. Same samples across candidates. The runner prints all columns.
+Mean normalized built-in gain across fits versus mean macro-F1 drop in percentage points on a fixed stratified 1,200 examples from each validation fold, three shuffles per column, seed 42. Same samples across candidates. The Phase 3 runner printed all columns. The domain gain row was restored from that run, excluding diagnostics appended to its output.
 
 | Run | Top three by gain | Top five by validation permutation |
 |---|---|---|
 | compact | equals_count 0.2369, hostname_label_count 0.0934, dot_count 0.0869 | slash_count 5.60, suffix_length 5.09, path_entropy 4.99, dot_count 4.89, hostname_label_count 4.70 |
 | AB | query_parameters 0.3622, dot_count 0.0559, subdomains 0.0530 | slash_count 4.88, path_entropy 4.67, domain_length 4.20, suffix_length 4.02, subdomains 3.83 |
 | extended | equals_count 0.2414, dot_count 0.0814, domain_length 0.0699 | slash_count 5.08, hostname_label_count 4.96, suffix_length 4.77, path_entropy 4.44, domain_length 3.64 |
-| domain | dns 2815, dns 2815, unique_ratio 59 | path_length 7.29, slash_count 6.34, suffix_length 5.83, dot_count 5.73, domain_length 5.02 |
+| domain | equals_count 0.2295, hostname_label_count 0.1073, dot_count 0.0877 | path_length 7.29, slash_count 6.34, suffix_length 5.83, dot_count 5.73, domain_length 5.02 |
 | core | equals_count 0.2320, hostname_label_count 0.1018, dot_count 0.0857 | slash_count 6.78, dot_count 6.33, path_entropy 6.23, suffix_length 5.40, domain_length 5.20 |
 | suffix | equals_count 0.2288, hostname_label_count 0.1370, dot_count 0.0849 | path_length 9.60, slash_count 7.94, hostname_label_count 6.95, suffix_length 5.99, dot_count 5.51 |
 
@@ -135,7 +135,7 @@ For suffix, equals_count leads gain yet shuffling path_length produces the large
 
 ## Verification
 
-Executed from the project root:
+Historical commands at revision 9e8a6bf, before consolidation. For current comparisons run section 9 of [the training notebook](../notebooks/train_and_test.ipynb) in a fresh kernel.
 
 ```powershell
 .venv\Scripts\python.exe -B -u -m src.feature_validation
@@ -143,4 +143,4 @@ Executed from the project root:
 git diff --check
 ```
 
-The initial runner covered retain, base, compact, AB, extended and entropy. Follow-up Python stdin runs used the same functions for domain, core, suffix, AB and entropy, plus ledger, collision and timing checks. The runner now includes all configurations. Repeated AB and entropy predictions reproduced the reported matrices. [Regression tests](../tests/test_feature_validation.py) cover direct/file parity, malformed hosts, PDF annotations, composition, PSL mismatch and single/batch agreement. 61 tests passed. No application UI, stored models, training notebooks or historical data were overwritten.
+The initial runner covered retain, base, compact, AB, extended and entropy. Follow-up Python stdin runs used the same functions for domain, core, suffix, AB and entropy, plus ledger, collision and timing checks. The archived runner at that revision includes all configurations. Repeated AB and entropy predictions reproduced the reported matrices. [Extraction tests](../tests/test_file_extractor.py) and [candidate tests](../tests/test_collision_analysis.py) cover direct/file parity, malformed hosts, PDF annotations, composition, PSL mismatch and single/batch agreement. 61 tests passed. No application UI, stored models, training notebooks or historical data were overwritten.

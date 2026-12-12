@@ -126,10 +126,6 @@ The historical audited copy had 39,998 rows and used the existing 18-column feat
 
 Separately, 6,749 rows shared an identical 18-feature vector with at least one URL of a different class. This identifies ambiguity in the model inputs. The source labels on those rows remain available for training and evaluation.
 
-## PhiUSIIL source experiment
+## Historical source check
 
-The separate [PhiUSIIL notebook](../notebooks/phiusiil_40k.ipynb) starts with the [UCI archive](https://archive.ics.uci.edu/dataset/967/phiusil-phishing-url-dataset). Its two labels are `1` for benign and `0` for phishing. The notebook saves its sample, feature export, metrics, and fitted binary pipelines locally under `data/processed/phiusiil_trial/`.
-
-The raw file contained 235,795 rows and no missing values. It contained 425 repeated URL strings. After URL normalization, we excluded 86 rows from 43 conflicting addresses, then removed 2,627 same-address repeats among the rest. Those counts represent different checks. We excluded another 2,372 rows on hosts from the working Phish-Net sample and removed 12,611 extra rows on repeated hosts. This left 218,099 eligible rows. The balanced sample contains 20,000 benign and 20,000 phishing URLs on distinct normalized hostnames. Neither a normalized address nor a hostname crosses the 28,000/12,000 split.
-
-All 134,850 benign URLs in the original archive are root-only. On the PhiUSIIL test, XGBoost led by validation F1 (77.43%) and Random Forest led by test F1 (76.52%). The saved Phish-Net pair gave 4,880 false alerts on the 6,000 benign PhiUSIIL test URLs. In the reverse check, the PhiUSIIL XGBoost gave false alerts on all 3,312 benign interior URLs in the old project test split. The notebook records the tuned settings, metrics, and charts. We kept the experiment separate from the four-class prediction dataset and models.
+We explored PhiUSIIL for additional phishing examples. Its benign examples were all homepages, so it could not represent legitimate interior pages. We did not adopt this binary source for the four-class project.
