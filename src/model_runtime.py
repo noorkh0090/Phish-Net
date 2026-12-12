@@ -107,11 +107,7 @@ def predict_ensemble_urls(root: Path, urls: list[str]) -> list[str | None]:
 def predict_url(root: Path, model_name: str, url: str) -> tuple[str, dict[str, float]]:
     if not usable_url(url):
         raise ValueError("Enter a web URL with a valid hostname.")
-    return predict_manual(root, model_name, extract_features(url))
-
-
-def predict_manual(root: Path, model_name: str, values: dict) -> tuple[str, dict[str, float]]:
-    frame = pd.DataFrame([values], columns=list(FEATURE_COLUMNS), dtype=float)
+    frame = url_feature_frame([url])
     pipeline = load_model(root, model_name)
     results = load_results(root)
     predicted_id = int(pipeline.predict(frame)[0])

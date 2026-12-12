@@ -144,3 +144,86 @@ git diff --check
 ```
 
 The initial runner covered retain, base, compact, AB, extended and entropy. Follow-up Python stdin runs used the same functions for domain, core, suffix, AB and entropy, plus ledger, collision and timing checks. The archived runner at that revision includes all configurations. Repeated AB and entropy predictions reproduced the reported matrices. [Extraction tests](../tests/test_file_extractor.py) and [candidate tests](../tests/test_collision_analysis.py) cover direct/file parity, malformed hosts, PDF annotations, composition, PSL mismatch and single/batch agreement. 61 tests passed. No application UI, stored models, training notebooks or historical data were overwritten.
+
+## Phase 7 review
+
+Only existing [course results](../artifacts/results.json) and [section 9 outputs](../notebooks/train_and_test.ipynb) were used. No fits, selection on the grouped outer partition or dataset changes. Class order throughout is benign, defacement, phishing, malware. Alerts count benign rows called malicious. Passes count malicious rows called benign.
+
+### Saved course models
+
+The reused random 70/30 split has 28,000 training and 12,000 test rows. All five saved pipelines match their selected parameters, 18 inputs and class IDs. Median imputation and scaling precede the classifier inside each fold. Scaling is useful for RBF distances and unnecessary for tree splits, but keeping one pipeline avoids introducing another variable.
+
+| Model | CV macro-F1 mean +/- population SD (%) | Historical accuracy / macro-F1 (%) | Alerts / passes | Precision / recall by class (%) |
+|---|---|---|---|---|
+| Gaussian Naive Bayes | 50.32 +/- 0.81 | 49.24 / 49.81 | 2228 / 1239 | 55.27/40.73 , 36.19/88.46 , 56.39/22.14 , 95.40/54.25 |
+| Decision Tree | 77.26 +/- 0.56 | 76.44 / 77.68 | 1093 / 952 | 73.69/70.92 , 78.46/79.21 , 67.79/72.88 , 91.89/87.00 |
+| Random Forest | 80.78 +/- 0.70 | 79.83 / 81.09 | 935 / 851 | 76.84/75.13 , 83.79/82.44 , 69.90/78.71 , 97.32/85.88 |
+| XGBoost | 80.95 +/- 0.54 | 80.09 / 81.34 | 997 / 766 | 78.29/73.48 , 84.17/83.58 , 69.68/79.77 , 95.85/87.12 |
+| Support Vector Machine (SVM) | 77.63 +/- 0.61 | 76.28 / 77.45 | 1087 / 996 | 72.85/71.08 , 81.90/75.79 , 67.31/77.17 , 90.73/83.99 |
+
+The saved JSON includes each confusion matrix. Winning CV fold values and extrema are unavailable there. Do not infer them from the mean and SD. Notebook search ranges and review priorities follow.
+
+- Gaussian NB selected smoothing 0.1 from five powers spanning 1e-9 to 0.1. It called 1,920 phishing rows defacement. Correlated counts and skew could violate its assumptions. Keep as a baseline.
+- Decision Tree chose depth 20 and leaf size 1 from unlimited/10/20 and 1/4. Consider intermediate leaf size 2 only if instability persists. It missed 551 phishing URLs as benign.
+- Random Forest chose 200 trees and leaf size 2 from 100/200 and 1/2/4. It produced fewer false alerts than XGBoost but more passes. Reserve it for a later cross-model check if a representation survives.
+- XGBoost chose depth 6, rate 0.3 and 200 trees from 4/6, 0.1/0.3 and 100/200. Lowest pass count on this historical test. The grouped comparison fixed those settings for every representation.
+- RBF SVM chose C 10 and gamma 0.1 from C 1/3/10 and gamma scale/0.1. Its 996 passes and scaling cost make a broad search low priority. A later local gamma check could be justified if the input dimension changes.
+
+### Grouped development comparison
+
+Recomputed from the 15 stored section 9 confusion matrices. Each fold uses the same eligible IDs across configurations. Individual precision, recall, F1 and matrices are in section 9. Rates are percentages. Each summary cell gives mean / population SD / min / max across five folds. Counts in summaries are per fold.
+
+| Inputs | Fold | Accuracy | Macro-F1 | Alerts | Passes | Phishing passes |
+|---|---|---|---|---|---|---|
+| Base 18 | 1 | 70.88 | 72.28 | 604 | 568 | 280 |
+| Base 18 | 2 | 70.18 | 70.53 | 490 | 803 | 241 |
+| Base 18 | 3 | 62.42 | 60.25 | 578 | 467 | 311 |
+| Base 18 | 4 | 74.39 | 75.45 | 465 | 586 | 233 |
+| Base 18 | 5 | 71.88 | 73.00 | 587 | 607 | 217 |
+| Suffix 19 | 1 | 72.91 | 74.58 | 570 | 633 | 334 |
+| Suffix 19 | 2 | 72.96 | 73.24 | 434 | 774 | 257 |
+| Suffix 19 | 3 | 64.42 | 61.57 | 468 | 665 | 360 |
+| Suffix 19 | 4 | 77.34 | 78.16 | 368 | 581 | 248 |
+| Suffix 19 | 5 | 74.66 | 75.63 | 470 | 623 | 244 |
+| Compact 23 | 1 | 72.96 | 74.95 | 616 | 586 | 311 |
+| Compact 23 | 2 | 74.02 | 74.05 | 362 | 807 | 283 |
+| Compact 23 | 3 | 62.98 | 57.60 | 435 | 932 | 352 |
+| Compact 23 | 4 | 78.54 | 79.40 | 323 | 580 | 270 |
+| Compact 23 | 5 | 75.39 | 76.33 | 440 | 607 | 240 |
+
+| Metric | Base 18 | Suffix 19 | Compact 23 |
+|---|---|---|---|
+| Accuracy | 69.95 / 4.03 / 62.42 / 74.39 | 72.46 / 4.33 / 64.42 / 77.34 | 72.78 / 5.25 / 62.98 / 78.54 |
+| Macro-F1 | 70.30 / 5.27 / 60.25 / 75.45 | 72.64 / 5.76 / 61.57 / 78.16 | 72.47 / 7.65 / 57.60 / 79.40 |
+| Alerts | 544.80 / 56.14 / 465.00 / 604.00 | 462.00 / 65.40 / 368.00 / 570.00 | 435.20 / 100.66 / 323.00 / 616.00 |
+| Passes | 606.20 / 109.52 / 467.00 / 803.00 | 655.20 / 65.18 / 581.00 / 774.00 | 702.40 / 142.33 / 580.00 / 932.00 |
+| Phishing passes | 256.40 / 34.28 / 217.00 / 311.00 | 288.60 / 48.57 / 244.00 / 360.00 | 291.20 / 38.02 / 240.00 / 352.00 |
+| Benign FPR | 31.08 / 3.21 / 26.54 / 34.44 | 26.36 / 3.72 / 21.00 / 32.50 | 24.83 / 5.74 / 18.44 / 35.12 |
+| Precision benign | 66.82 / 3.42 / 61.17 / 71.49 | 66.36 / 2.46 / 63.05 / 70.43 | 65.47 / 4.34 / 58.50 / 71.13 |
+| Precision defacement | 80.03 / 2.36 / 75.54 / 81.67 | 84.28 / 1.15 / 83.28 / 86.39 | 87.84 / 1.25 / 86.10 / 90.00 |
+| Precision phishing | 59.66 / 8.20 / 43.79 / 66.63 | 63.57 / 7.87 / 49.00 / 71.60 | 63.91 / 7.45 / 51.75 / 71.47 |
+| Precision malware | 89.58 / 5.30 / 79.41 / 94.56 | 91.14 / 5.97 / 79.34 / 95.44 | 89.38 / 11.72 / 66.12 / 96.96 |
+| Recall benign | 68.92 / 3.21 / 65.56 / 73.46 | 73.64 / 3.72 / 67.50 / 79.00 | 75.17 / 5.74 / 64.88 / 81.56 |
+| Recall defacement | 76.89 / 1.02 / 75.12 / 78.17 | 80.65 / 0.92 / 79.01 / 81.52 | 81.96 / 1.15 / 80.34 / 83.79 |
+| Recall phishing | 73.52 / 3.22 / 68.27 / 77.18 | 74.07 / 3.41 / 69.24 / 77.25 | 74.36 / 2.53 / 70.34 / 77.25 |
+| Recall malware | 58.77 / 18.89 / 24.70 / 76.14 | 58.85 / 18.84 / 24.25 / 74.86 | 56.12 / 24.01 / 11.07 / 75.87 |
+
+The 6,827 mixed-vector rows concern the full 40,000-row snapshot. Among the same 27,889 eligible development rows the counts are 4,530 / 3,634 / 1,242. More distinguishable inputs do not guarantee better decisions on unseen domains.
+
+| Inputs | Alerts | Passes | Within 934 | Fold 3 remainder | Other four folds | Phishing passes |
+|---|---|---|---|---|---|---|
+| Base 18 | 2724 | 3031 | 0 | 467 | 2564 | 1282 |
+| Suffix 19 | 2310 | 3276 | 145 | 520 | 2611 | 1443 |
+| Compact 23 | 2176 | 3512 | 454 | 478 | 2580 | 1456 |
+
+The three middle columns partition passes. Compact adds 481 passes, 454 in one group. Even outside that group it adds 27 and the overall phishing tradeoff remains. Suffix improves macro-F1 in every fold but adds 245 passes. Keep 18 active pending validation.
+
+### Proposed comparison pending approval
+
+Use section 9 in a fresh kernel with the same pinned offline PSL, seed 42, unchanged eligibility, all 934 rows, identical grouped folds and fold-local preprocessing. Reuse the three existing controls. For each representation try two one-factor changes to the fixed XGBoost settings, depth 4 alone and min_child_weight 5 alone. Shallower trees limit interactions and larger child support discourages narrow splits. Neither guarantees recovery on an unseen host. No new inputs, weighting, thresholds or ensemble changes.
+
+Budget 3 x 2 x 5 = 30 fits. Historical 1.54-1.91 seconds per fit suggests roughly 46-57 seconds of fitting at similar speed, plus extraction and reporting. Keep the mandatory stratified five-fold course workflow and 70/30 split separate. Do not use the overlapping random split to guide grouped selection.
+
+Report the same fold metrics, per-class tables, matrices and slices. Prefer the smallest representation improving mean macro-F1 without increasing total passes, phishing passes or false alerts versus base. Check worst fold, the 934 group and remaining folds separately. Compare against the matching 18-input settings. If the tradeoff persists keep the baseline. These comparisons are exploratory. No production retraining is needed now.
+
+Keep malformed IDs 4801 and 9041 in the source. Propose excluding only confirmed invalid inputs from a future versioned training export with an exclusion ledger. Preserve the 15 disputed address pairs for source verification. Keep the existing 24 development exclusions unchanged. Do not remove collisions or difficult domains. Before external validation freeze code, input schema, grouping and selection criteria, confirm PSL portability if needed, and reserve an independently sourced four-class panel with verified labels, domain separation, collection dates and sufficient homepage and interior coverage. A changed representation requires retraining, aligned inference and refreshed artifacts before deployment.

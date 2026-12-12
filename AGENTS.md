@@ -3,18 +3,20 @@
 ## Scope and workflow
 
 - Read PROJECT_PLAN.md for course requirements, ownership and status. Inspect relevant code, tests and evidence before editing.
+- Get explicit user approval before introducing application features, UI controls, execution modes, dependencies or architectural changes.
+- Assignment requirements do not authorize scope expansion. If one conflicts with the agreed implementation, explain the conflict and request approval before implementing it.
 - Execute only the requested phase and respect its file limits. Stop after reporting it. Never start the next phase automatically.
 - Reuse DONE work. Change it only when requested or needed for a verified defect. Investigate root causes and avoid temporary workarounds.
 - When scope permits, mark verified work **DONE** once in the plan and link its deliverable. Shared checkpoints require joint review.
-- Prioritize correctness, simplicity, readability and maintainability. Write the minimum necessary code. Reuse existing functions and avoid duplication, wrappers and speculative abstractions.
+- Prioritize clean code, correctness, simplicity, readability and maintainability. Write the minimum necessary code. Reuse existing functions and avoid duplication, wrappers and speculative abstractions.
 - Keep Streamlit views thin and shared logic in small descriptive functions in src/. Prefer dependencies declared in pyproject.toml. Justify additions and update uv.lock and requirements.txt together.
 
 ## Academic workflow
 
-- Prefer the existing Jupyter notebooks for exploration, preprocessing, experiments, training, evaluation, importance and charts. Explain each step in concise English Markdown and verify fresh-kernel execution.
+- Keep experimental work in existing Jupyter notebooks whenever practical. Use them for exploration, preprocessing, experiments, training, evaluation, importance and charts. Explain each step in concise English Markdown and verify fresh-kernel execution.
 - Keep only reusable or production-critical logic in Python modules. Share implementations across notebooks and the app. Avoid one-off scripts. Retire obsolete files only after preserving reproducible results, logic and test coverage.
 - Prefer the minimum effective feature set. Report each fold alongside aggregate accuracy and F1. Never remove hard examples or folds to improve scores.
-- Preserve all mandatory assignment functionality and deliverables in PROJECT_PLAN.md, including manual feature prediction. Grouped validation supplements the mandatory stratified protocol. Ensembles are optional.
+- Follow the approved scope in PROJECT_PLAN.md. Extract prediction inputs automatically from each original URL. Grouped validation supplements the mandatory stratified protocol. Ensembles are optional.
 
 ## Data integrity
 

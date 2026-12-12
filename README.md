@@ -20,8 +20,8 @@ This installs the project in editable mode and keeps extra local tools such as J
 
 | Command | Purpose |
 | --- | --- |
-| `uv run --no-sync phish` | Standard Mode with demo sign-in, single URL scans using five models, manual feature prediction, Train model and Data and results |
-| `uv run --no-sync phishplus` | Plus Mode replaces Train model with Tuning lab and adds CSV, PDF and TXT scans, and the XGBoost + Random Forest option |
+| `uv run --no-sync phish` | Standard Mode with demo sign-in, single URL scans using five models and Data and results |
+| `uv run --no-sync phishplus` | Plus Mode adds Tuning lab, CSV, PDF and TXT scans, and the XGBoost + Random Forest option |
 | `uv run --no-sync phishtest` | Discover and run the unittest suite in `tests/` |
 
 On Windows PowerShell, use the installed launchers directly without activation or uv on PATH.
@@ -32,9 +32,9 @@ On Windows PowerShell, use the installed launchers directly without activation o
 .\.venv\Scripts\phishtest.exe
 ```
 
-After activating the environment with `.\.venv\Scripts\Activate.ps1`, the short commands are `phish`, `phishplus` and `phishtest`. Stop the server with Ctrl+C. Arguments pass through, for example `phish --server.port=8502` or `phishtest -v`. Direct Streamlit deployment of `streamlit_app.py` defaults to Standard Mode. For Plus Mode use phishplus or pass -- --plus after the Streamlit script name. Both modes support labeled dataset previews. Choose Manual features in Predict to edit all 18 raw inputs and select a saved model.
+After activating the environment with `.\.venv\Scripts\Activate.ps1`, the short commands are `phish`, `phishplus` and `phishtest`. Stop the server with Ctrl+C. Arguments pass through, for example `phish --server.port=8502` or `phishtest -v`. Direct Streamlit deployment of `streamlit_app.py` defaults to Standard Mode. For Plus Mode use phishplus or pass -- --plus after the Streamlit script name. Both modes support labeled dataset previews. Predictions use features extracted automatically from URL text.
 
-In **Train model**, upload a labeled CSV with url and type columns, choose a classifier and train with fixed project settings on the full stratified 70% training partition. The other 30% stays reserved. Scan a URL on that tab using the session model. Predict continues to use saved models. Plus exposes advanced settings and quick sampling in Tuning lab.
+Only Plus Mode offers training. Tuning lab uses a labeled CSV and keeps the fitted model in the current session. Predict continues to use the saved models.
 
 The training notebook and app use the expanded 40,000-row CSV with a stratified 70/30 training and test split in the notebook. See [data/README.md](data/README.md) for file paths, class counts and checksums. The [project plan](PROJECT_PLAN.md) describes the training protocol and application requirements.
 
