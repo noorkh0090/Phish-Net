@@ -2,6 +2,8 @@
 
 ## Scope and workflow
 
+- Focus development on Standard Mode (phish). Freeze Plus Mode, ensemble optimization and advanced training. Preserve optional functionality and historical artifacts. Keep experiments inside existing notebooks and run phishtest.
+
 - Read PROJECT_PLAN.md for course requirements, ownership and status. Inspect relevant code, tests and evidence before editing.
 - Get explicit user approval before introducing application features, UI controls, execution modes, dependencies or architectural changes.
 - Assignment requirements do not authorize scope expansion. If one conflicts with the agreed implementation, explain the conflict and request approval before implementing it.

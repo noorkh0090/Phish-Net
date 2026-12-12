@@ -14,6 +14,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ModelRuntimeTests(unittest.TestCase):
+    def test_saved_metrics_follow_actual_rows_and_predicted_columns(self):
+        saved = load_results(ROOT)
+        self.assertEqual(saved["class_order"], ["benign", "defacement", "phishing", "malware"])
+        for model in saved["models"]:
+            with self.subTest(model=model["model"]):
+                test = model["test"]
+                matrix = np.asarray(test["confusion_matrix"])
+                support = matrix.sum(axis=1)
+                np.testing.assert_array_equal(support, [3759, 2722, 3189, 2330])
+                self.assertEqual(test["alerts"], 3759 - matrix[0, 0])
+                self.assertEqual(test["passes"], matrix[1:, 0].sum())
+                self.assertEqual(test["phishing_passes"], matrix[2, 0])
+                self.assertAlmostEqual(test["accuracy"], matrix.trace() / 12000)
+                f1 = 2 * matrix.diagonal() / (support + matrix.sum(axis=0))
+                self.assertAlmostEqual(test["f1_macro"], f1.mean())
+                folds = [fold["f1_macro"] for fold in model["course_folds"]]
+                self.assertEqual(len(folds), 5)
+                self.assertAlmostEqual(model["cv_macro_f1_std"], np.std(folds, ddof=0))
+                for curve in test["roc_curves_ovr"].values():
+                    self.assertAlmostEqual(curve["auc"], np.trapezoid(curve["tpr"], curve["fpr"]))
+
     def test_results_match_shared_schema(self):
         results = load_results(ROOT)
         self.assertEqual(len(results["models"]), 5)

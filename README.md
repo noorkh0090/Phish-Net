@@ -56,6 +56,8 @@ Run [training section 10](notebooks/train_and_test.ipynb) independently with the
 
 [Section 11](notebooks/train_and_test.ipynb) contains the executed Phase 8 comparison. Running just that section in a clean project kernel reconstructs the section 9 grouped assignment and performs 30 development fits. Review the saved outputs without rerunning to avoid another 30 fits. No production export.
 
+Read [section 13](notebooks/train_and_test.ipynb) for the Standard metric audit and paired ablations. Run it alone in a clean project kernel with the offline PSL only when reproduction is needed. It performs 800 development fits and does not write production artifacts. The retained configuration uses the Phase 9 pipelines. Plus development is frozen.
+
 In **phishplus** under **Predict**, choose **XGBoost + Random Forest** to scan a URL or file with the weighted pair. Run [xgboost_random_forest.ipynb](notebooks/xgboost_random_forest.ipynb) to refit and export that option after updating the training data or base model settings.
 
 After changing dependencies, regenerate the submission file with:
