@@ -6,7 +6,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from src.feature_extractor import CLASSES, FEATURE_COLUMNS, FEATURE_SCHEMA_VERSION, extract_features
+from src.feature_extractor import CLASSES, FEATURE_COLUMNS, FEATURE_SCHEMA_VERSION, extract_features, usable_url
 
 
 TRUSTED_MODEL_FILES = {
@@ -44,7 +44,8 @@ def load_model(root: Path, model_name: str):
 
 
 def url_feature_frame(urls) -> pd.DataFrame:
-    return pd.DataFrame(map(extract_features, urls), columns=list(FEATURE_COLUMNS), dtype=float)
+    rows = (extract_features(url) if usable_url(url) else {} for url in urls)
+    return pd.DataFrame(rows, columns=list(FEATURE_COLUMNS), dtype=float)
 
 
 def _predict_labels(pipeline, valid: pd.DataFrame, class_order, row_count: int) -> list[str | None]:
@@ -104,10 +105,9 @@ def predict_ensemble_urls(root: Path, urls: list[str]) -> list[str | None]:
 
 
 def predict_url(root: Path, model_name: str, url: str) -> tuple[str, dict[str, float]]:
-    features = extract_features(url)
-    if features["hostname_length"] is None:
+    if not usable_url(url):
         raise ValueError("Enter a web URL with a valid hostname.")
-    return predict_manual(root, model_name, features)
+    return predict_manual(root, model_name, extract_features(url))
 
 
 def predict_manual(root: Path, model_name: str, values: dict) -> tuple[str, dict[str, float]]:

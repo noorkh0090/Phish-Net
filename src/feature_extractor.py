@@ -66,6 +66,18 @@ def extract_hostname(url: str) -> str | None:
     return parts.hostname if parts else None
 
 
+def usable_url(url: str) -> bool:
+    """Validate incoming hosts independently of historical feature exports."""
+    host = extract_hostname(url)
+    if not host:
+        return False
+    name = unquote(host).removesuffix(".")
+    return len(name) <= 253 and all(
+        0 < len(label) <= 63 and not label.startswith("-") and not label.endswith("-")
+        for label in name.split(".")
+    )
+
+
 def hostname_length(url: str) -> int | None:
     """Count characters in the extracted hostname, including dots and hyphens."""
     hostname = extract_hostname(url)

@@ -3,6 +3,8 @@
 from ipaddress import ip_address
 from pathlib import Path
 import re
+import os
+from functools import lru_cache
 import shutil
 import subprocess
 
@@ -13,7 +15,17 @@ from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold, Str
 from src.feature_extractor import CLASSES, FEATURE_COLUMNS, WORKING_SAMPLE_PATH, extract_hostname
 
 SEED = 42
-PSL = shutil.which("psl") or r"C:\Program Files\Git\ucrt64\bin\psl.exe"
+PSL_SHA1 = "d60ac92ab2057010278034ae502fe2b3d50f8068"
+PSL = os.getenv("PHISHNET_PSL") or shutil.which("psl") or "psl"
+if PSL == "psl" and os.name == "nt" and shutil.which("git"):
+    PSL = str(Path(shutil.which("git")).parent.parent / "ucrt64/bin/psl.exe")
+
+
+@lru_cache
+def verify_psl(executable):
+    info = subprocess.check_output([executable, "--print-info"])
+    if PSL_SHA1.encode() not in info:
+        raise ValueError("Offline PSL fingerprint differs from the Phase 1 snapshot.")
 
 
 def url_keys(url):
@@ -58,6 +70,7 @@ def registrable_domains(hosts, executable=PSL):
                     if h and ":" not in h and not h.replace(".", "").isdigit()})
     if not names:
         return {}
+    verify_psl(executable)
     result = subprocess.run(
         [executable, "--use-builtin-data", "--batch", "--print-reg-domain"],
         input="\n".join(names) + "\n", encoding="ascii", capture_output=True, check=True,

@@ -4,6 +4,8 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
+- [x] **DONE** Phase 3 [input fixes and grouped XGBoost validation](docs/FEATURE_VALIDATION.md). The suffix-only addition improved F1 across all five folds but increased phishing passes. Kept the deployed schema unchanged.
+
 - [x] **DONE** Phase 2 [data quality and collision analysis](docs/DATA_QUALITY_AND_COLLISIONS.md). Compared URL-only candidates on grouped training rows and simulated exclusions in memory. No deployment changes.
 
 - [x] **DONE** Repository cleanup and path checks. Verified the [feature export](src/feature_extractor.py) against all 40,000 rows, checked the [compressed forest](artifacts/models/random_forest.joblib) for prediction parity and ran the [39 tests](tests/) and local Streamlit smoke checks.

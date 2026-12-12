@@ -14,7 +14,7 @@ from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
-from src.feature_extractor import CLASSES, extract_hostname
+from src.feature_extractor import CLASSES, usable_url
 from src.model_runtime import url_feature_frame
 
 
@@ -154,7 +154,7 @@ def training_rows(content: bytes) -> tuple[pd.DataFrame, int, int]:
         raise ValueError(f"Use project labels in the type column: {allowed}.")
     if data["url"].duplicated().any():
         raise ValueError("Resolve URLs with conflicting labels before training.")
-    valid = data["url"].map(extract_hostname).notna()
+    valid = data["url"].map(usable_url)
     usable = data.loc[valid]
     counts = usable["type"].value_counts()
     if len(counts) < 2 or counts.min() < 2:

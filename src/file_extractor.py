@@ -15,22 +15,30 @@ class ExtractedURL:
 
 
 URL_PATTERN = re.compile(
-    r"(?i)\b(?:https?://|www\.|ftp://)?"
-    r"(?:localhost|(?:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\.)"
-    r"+[a-z]{2,63}|(?:\d{1,3}\.){3}\d{1,3})"
-    r"(?:[:][0-9]{1,5})?(?:[/?#][^\s<>\"]*)?"
+    r'(?i)(?<![\w.@-])(?:(?:https?:|ftp:)?//[^\s<>"]+|'
+    r'(?:[^\s<>"/?#@()]+@)?(?:localhost|\[[0-9a-f:.]+\]|'
+    r'[a-z0-9_-][a-z0-9._-]*\.(?:[a-z]{2,63}|[0-9]{1,3})\.?)'
+    r'(?=$|[\s<>",;:!?)\]/#])(?::[^\s<>"/?#]*)?(?:[/?#][^\s<>"]*)?)'
 )
 
 
 def _clean_url(value: str) -> str:
-    return value.rstrip(".,;:!?)]")
+    excess = {")": value.count(")") - value.count("("), "]": value.count("]") - value.count("[")}
+    end = len(value)
+    while end and excess.get(value[end - 1], 0) > 0:
+        excess[value[end - 1]] -= 1
+        end -= 1
+    return value[:end]
 
 
 def extract_urls_from_text(text: str, source: str = "text") -> list[ExtractedURL]:
     """Find URL-like values in text and retain their source label."""
     results = []
+    standalone = text.strip() if text else ""
     for match in URL_PATTERN.finditer(text or ""):
-        url = _clean_url(match.group(0))
+        url = match.group(0)
+        if standalone != url:
+            url = _clean_url(url.removesuffix("."))
         if url:
             results.append(ExtractedURL(url=url, source=source))
     return deduplicate(results)
@@ -80,7 +88,5 @@ def extract_urls_from_pdf(content: bytes) -> list[ExtractedURL]:
             for link in page.get_links():
                 uri = link.get("uri")
                 if uri:
-                    results.extend(
-                        extract_urls_from_text(uri, f"page {page_number} annotation")
-                    )
+                    results.append(ExtractedURL(uri, f"page {page_number} annotation"))
     return deduplicate(results)
