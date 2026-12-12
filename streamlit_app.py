@@ -1,4 +1,5 @@
 from pathlib import Path
+import sys
 from time import perf_counter
 
 import matplotlib.pyplot as plt
@@ -14,10 +15,10 @@ from src.file_extractor import (
 from src.model_runtime import (
     ENSEMBLE_NAME, load_results, predict_ensemble_urls, predict_fitted_urls, predict_urls,
 )
-from src.tuning import FAST_TRAIN_ROWS, PARAMETERS, Choice, fit_experiment, training_features, training_rows
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
+EXTENDED = "--core" not in sys.argv[1:]
 
 
 def show_demo_sign_in() -> bool:
@@ -77,11 +78,10 @@ def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
 
 def prediction_view() -> None:
     st.subheader("Predict")
-    model_mode = st.segmented_control(
+    use_ensemble = EXTENDED and st.segmented_control(
         "Prediction mode", ["All five models", ENSEMBLE_NAME],
         default="All five models", key="prediction-mode",
-    )
-    use_ensemble = model_mode == ENSEMBLE_NAME
+    ) == ENSEMBLE_NAME
     scan = scan_input("scan")
     if scan is None:
         return
@@ -137,6 +137,8 @@ def reset_lab_upload() -> None:
 
 
 def tuning_view() -> None:
+    from src.tuning import FAST_TRAIN_ROWS, PARAMETERS, Choice, fit_experiment, training_features, training_rows
+
     st.subheader("Tuning lab")
     st.caption("Train and scan using your own data. Upload a labeled CSV with url and type columns.")
     upload = st.file_uploader("Training CSV", type=["csv"], key="lab-upload", on_change=reset_lab_upload)
@@ -363,15 +365,16 @@ if not show_demo_sign_in():
     st.stop()
 
 st.title("🛡️ Phish-Net")
-predict_tab, data_tab, tuning_tab = st.tabs(
-    ["Predict", "Data and results", "Tuning lab"], key="main-tab", on_change="rerun"
-)
+sections = ["Predict", "Data and results"]
+if EXTENDED:
+    sections.append("Tuning lab")
+predict_tab, data_tab, *extra = st.tabs(sections, key="main-tab", on_change="rerun")
 if predict_tab.open:
     with predict_tab:
         prediction_view()
 if data_tab.open:
     with data_tab:
         data_view()
-if tuning_tab.open:
-    with tuning_tab:
+if extra and extra[0].open:
+    with extra[0]:
         tuning_view()

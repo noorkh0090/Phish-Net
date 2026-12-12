@@ -4,6 +4,8 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
+- [x] **DONE** [Core, extended and test commands](README.md#local-setup) and [EDA sections 6 and 7](notebooks/eda.ipynb). Verified both app modes, saved pipelines and 61 tests. All 934 Fold 3 addresses retained. No retraining.
+
 - [x] **DONE** Phase 4 [EDA section 5](notebooks/eda.ipynb) and [training section 9](notebooks/train_and_test.ipynb). Compared the same five grouped folds with 18, 19 and 23 inputs. Fold 3 retained its 934-row group. Keep 18 deployed. Suffix length improved every fold's F1 but added 245 malicious passes.
 - Verification used the project Python with `-B -m unittest discover -s tests` (61 passed), Python stdin with jupyter_client for the two fresh-kernel sections and Streamlit AppTest for local sign-in, scan, results and lab views. Loaded five saved models and the optional pair. Checked notebook syntax and links and ran `git diff --check`. Skipped the full historical grid, artifact export and live deployment check. Historical scores remain separate from independent evaluation.
 
@@ -28,8 +30,8 @@ Phish-Net/
 │   ├── file_extractor.py         # B: uploaded CSV/PDF/TXT → URLs with source locations
 │   ├── feature_importance.py     # Feature-importance plots
 │   ├── model_runtime.py          # Load saved pipelines and predict on ordered features
-│   ├── evaluation.py             # URL keys and grouped splits
-│   ├── collision_analysis.py     # Shared quality checks and offline candidates
+│   ├── cli.py                    # phish, phishplus and phishtest
+│   ├── evaluation.py             # Offline grouping, quality, collisions and historical candidates
 │   └── tuning.py                 # Train experimental models from a labeled upload
 ├── data/
 │   ├── README.md                 # Provenance, file paths and reproduction
@@ -49,7 +51,7 @@ Phish-Net/
 
 ## Streamlit interface
 
-Keep the Predict and Data and results tabs in `streamlit_app.py`. In the default Predict mode, the five saved pipelines score every URL and the CV winner supplies the primary prediction. The XGBoost + Random Forest option loads the separately trained pair and returns one combined prediction per URL. Each tab renders when selected. The Tuning lab fits a temporary model using the user's labeled CSV and scans the supplied URLs with that fitted model.
+Keep the Predict and Data and results tabs in `streamlit_app.py`. In the default Predict mode, the five saved pipelines score every URL and the CV winner supplies the primary prediction. Only phishplus and direct deployment expose the pair and Tuning lab. The XGBoost + Random Forest option loads the separately trained pair and returns one combined prediction per URL. Each tab renders when selected. The Tuning lab fits a temporary model using the user's labeled CSV and scans the supplied URLs with that fitted model.
 
 | Screen | What the user can do |
 | --- | --- |

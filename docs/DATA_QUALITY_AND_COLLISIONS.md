@@ -13,7 +13,7 @@ Historical commands for revision 9e8a6bf. Current checks are in section 5 of [ED
 .venv\Scripts\python.exe -B -m unittest discover -s tests
 ```
 
-All 54 tests passed, including seven [new tests](../tests/test_collision_analysis.py). Additional read-only Python stdin checks used the same [audit and experiment functions](../src/collision_analysis.py) for the issue ledger, address multiplicity, examples, single-column removals and compact subsets. For a subset, pass training URLs and the desired column list to feature_frame, then call collisions with the aligned labels. No labels enter candidates. All reported class tuples use **benign / defacement / phishing / malware**.
+All 54 tests passed, including seven [new tests](../tests/test_collision_analysis.py). Additional read-only Python stdin checks used the same [audit and experiment functions](../src/evaluation.py) for the issue ledger, address multiplicity, examples, single-column removals and compact subsets. For a subset, pass training URLs and the desired column list to feature_frame, then call collisions with the aligned labels. No labels enter candidates. All reported class tuples use **benign / defacement / phishing / malware**.
 
 ## Quality audit of 40,000 rows
 

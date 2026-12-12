@@ -16,5 +16,16 @@ dependencies = [
     "xgboost",
 ]
 
-[tool.uv]
-package = false
+[project.scripts]
+phish = "src.cli:phish"
+phishplus = "src.cli:phishplus"
+phishtest = "src.cli:phishtest"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "src"
+namespace = true

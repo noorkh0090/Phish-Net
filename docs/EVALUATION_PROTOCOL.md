@@ -6,8 +6,9 @@
 
 Run from the repository root using the locked environment (scikit-learn 1.9.1). Inputs are the ordered snapshot and its aligned 18-column feature export identified by the two 40k SHA-256 entries in [data/README.md](../data/README.md). Preserve row order. Stable snapshot row IDs are the source hash plus zero-based record position.
 
+Run [EDA](../notebooks/eda.ipynb) sections 5 and 6 in order for the split tables. Section 7 investigates the largest group.
+
 ```powershell
-.venv\Scripts\python.exe -B -m src.evaluation
 .venv\Scripts\python.exe -B -m unittest discover -s tests
 & 'C:\Program Files\Git\ucrt64\bin\psl.exe' --version
 & 'C:\Program Files\Git\ucrt64\bin\psl.exe' --print-info

@@ -13,7 +13,7 @@ Rechecked the [Phase 2 ledger](DATA_QUALITY_AND_COLLISIONS.md#snapshot-issue-led
 
 ## Protocol and exclusions
 
-The [development loader](../src/collision_analysis.py) reconstructs the [Phase 1](EVALUATION_PROTOCOL.md) assignment before filtering. Full-snapshot checks are limited to data integrity, grouping and ledger verification. Only grouped training rows enter candidate extraction, collision analysis and validation. No grouped outer predictions or comparisons. No independent four-class panel exists.
+The [development loader](../src/evaluation.py) reconstructs the [Phase 1](EVALUATION_PROTOCOL.md) assignment before filtering. Full-snapshot checks are limited to data integrity, grouping and ledger verification. Only grouped training rows enter candidate extraction, collision analysis and validation. No grouped outer predictions or comparisons. No independent four-class panel exists.
 
 The 27,913 development rows contain no confirmed invalid hosts. Quarantine all members of scheme-free groups carrying multiple labels within development. Each address stays in one fold, so validation labels never decide which training members of that address to keep. Eligibility is a retrospective labeled-data policy, unavailable for live inference. No removals for unusual syntax, outliers or collisions.
 

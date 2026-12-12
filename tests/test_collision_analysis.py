@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from src.evaluation import verify_psl
 
-from src.collision_analysis import GROUPS, candidates, collisions, entropy, quality_flags, feature_frame, BASE, COMPACT, COMPOSITION, composition
+from src.evaluation import GROUPS, candidates, collisions, entropy, quality_flags, feature_frame, BASE, COMPACT, COMPOSITION, composition
 from src.feature_extractor import FEATURE_COLUMNS, extract_features
 
 
@@ -42,7 +42,7 @@ class CandidateTests(unittest.TestCase):
             self.assertTrue(np.isfinite(values).all())
             self.assertGreaterEqual(min(values), 0)
 
-    @patch("src.collision_analysis.registrable_domains", return_value={"example.org": "example.org"})
+    @patch("src.evaluation.registrable_domains", return_value={"example.org": "example.org"})
     def test_only_development_urls_no_labels_or_outer_rows(self, lookup):
         raw = pd.DataFrame({"url": ["example.org", "https://", "example.org/a"]})
         expected = pd.DataFrame(map(extract_features, raw.url.loc[[2, 0]]), index=[2, 0])
@@ -95,7 +95,7 @@ class ExperimentalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_psl("test-mismatch")
 
-    @patch("src.collision_analysis.registrable_domains",
+    @patch("src.evaluation.registrable_domains",
            return_value={"shop.example.co.uk": "example.co.uk"})
     def test_single_batch_parity(self, _):
         urls = pd.Series(["https://shop.example.co.uk/a", "192.0.2.1"], index=[4, 7])
