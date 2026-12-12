@@ -8,9 +8,11 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import SplitResult, quote, unquote, urlsplit
 
-from src.data_prep import CLASSES, COLUMNS, CONTROL, SPACE, WORKING_SAMPLE_PATH
-
-
+CLASSES = ("benign", "defacement", "phishing", "malware")
+WORKING_SAMPLE_PATH = Path("data/processed/malicious_urls_40k_difficulty_weighted.csv")
+COLUMNS = ["url", "type"]
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+SPACE = re.compile(r"\s")
 FEATURE_SCHEMA_VERSION = 2
 _COUNT_SYMBOLS = (
     ("dot_count", "."), ("hyphen_count", "-"), ("slash_count", "/"),
@@ -146,7 +148,7 @@ def export_features(source: Path, output: Path) -> int:
         count = 0
         try:
             with target:
-                writer = csv.DictWriter(target, fieldnames=("url", *FEATURE_COLUMNS, "type"))
+                writer = csv.DictWriter(target, fieldnames=("url", *FEATURE_COLUMNS, "type"), lineterminator="\n")
                 writer.writeheader()
                 for record in reader:
                     if len(record) != 2 or not record[0].strip() or record[1] not in CLASSES:

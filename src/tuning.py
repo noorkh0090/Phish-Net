@@ -14,8 +14,7 @@ from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
-from src.data_prep import CLASSES
-from src.feature_extractor import extract_hostname
+from src.feature_extractor import CLASSES, extract_hostname
 from src.model_runtime import url_feature_frame
 
 

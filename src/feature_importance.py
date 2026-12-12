@@ -11,7 +11,7 @@ METHODS = {
              "The left chart shows the average training loss reduction when a feature splits a tree."),
     "impurity": ("Built-in", "Built-in importance (impurity decrease)",
                  "The left chart shows how much each feature helped separate classes in the fitted trees, weighted by the samples reaching each split."),
-    "training_permutation": ("Training permutation", "Training Macro-F1 drop (percentage points)",
+    "training_permutation": ("Training permutation", "Training F1 drop (percentage points)",
                              "The left chart shuffles each feature on a sample of the URLs used for training. This model has no built-in feature ranking."),
 }
 
@@ -26,7 +26,7 @@ def importance_pairs(saved: dict):
         )
     for name in sorted(permuted, key=lambda model: model != winner):
         charts = []
-        explanation = "The right chart shows how much test Macro-F1 dropped after shuffling each feature."
+        explanation = "The right chart shows how much test F1 dropped after shuffling each feature."
         if name in left_charts:
             left = left_charts[name]
             title, label, description = METHODS[left["method"]]
@@ -36,9 +36,9 @@ def importance_pairs(saved: dict):
             charts.append((f"{name} (Built-in)", saved["winner_feature_importance"], "Built-in importance"))
             explanation = f"The left chart shows the model's built-in importance. {explanation}"
         else:
-            explanation = "This chart shows how much test Macro-F1 dropped after shuffling each feature."
+            explanation = "This chart shows how much test F1 dropped after shuffling each feature."
         values = {feature: score["mean_pp"] for feature, score in permuted[name].items()}
-        charts.append((f"{name} (Test permutation)", values, "Test Macro-F1 drop (percentage points)"))
+        charts.append((f"{name} (Test permutation)", values, "Test F1 drop (percentage points)"))
         yield charts, explanation
 
 

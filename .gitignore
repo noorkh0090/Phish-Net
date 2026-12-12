@@ -1,10 +1,9 @@
 .streamlit/secrets.toml
 
-# Local processed datasets
+# Keep only the active sample and its features in the repository.
 /data/processed/*
-!/data/processed/malicious_urls_balanced_20k.csv
 !/data/processed/malicious_urls_40k_difficulty_weighted.csv
-!/data/processed/malicious_urls_xgboost_4500_train.csv
+!/data/processed/malicious_urls_40k_difficulty_weighted_features.csv
 /data/raw/
 
 # Byte-compiled / optimized / DLL files

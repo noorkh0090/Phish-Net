@@ -29,6 +29,8 @@ Feature extraction represents an omitted web path as `/`. Keep the original URLs
 
 Open [train_and_test.ipynb](notebooks/train_and_test.ipynb) in VS Code or Jupyter with the project Python environment. Run its cells in order to compare, tune, and evaluate the five models. The final cell writes the fitted pipelines and results to `artifacts/`. The app loads those files through [model_runtime.py](src/model_runtime.py).
 
+In **Predict**, choose **XGBoost + Random Forest** to scan a URL or file with the weighted pair. Run [xgboost_random_forest.ipynb](notebooks/xgboost_random_forest.ipynb) to refit and export that option after updating the training data or base model settings.
+
 After changing dependencies, regenerate the submission file with:
 
 ```console

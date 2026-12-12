@@ -6,12 +6,14 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from src.data_prep import WORKING_SAMPLE_PATH
+from src.feature_extractor import WORKING_SAMPLE_PATH
 from src.feature_importance import importance_pairs, plot_importance
 from src.file_extractor import (
     ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text,
 )
-from src.model_runtime import load_results, predict_fitted_urls, predict_urls
+from src.model_runtime import (
+    ENSEMBLE_NAME, load_results, predict_ensemble_urls, predict_fitted_urls, predict_urls,
+)
 from src.tuning import FAST_TRAIN_ROWS, PARAMETERS, Choice, fit_experiment, training_features, training_rows
 
 
@@ -75,16 +77,26 @@ def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
 
 def prediction_view() -> None:
     st.subheader("Predict")
+    model_mode = st.segmented_control(
+        "Prediction mode", ["All five models", ENSEMBLE_NAME],
+        default="All five models", key="prediction-mode",
+    )
+    use_ensemble = model_mode == ENSEMBLE_NAME
     scan = scan_input("scan")
     if scan is None:
         return
     mode, items = scan
+    urls = [item.url for item in items]
 
     try:
-        winner = load_results(PROJECT_ROOT)["selected_model"]
-        with st.spinner("Scanning with five models..."):
-            predictions = predict_urls(PROJECT_ROOT, [item.url for item in items])
-        primary = predictions[winner]
+        if use_ensemble:
+            with st.spinner(f"Scanning with {ENSEMBLE_NAME}..."):
+                primary = predict_ensemble_urls(PROJECT_ROOT, urls)
+        else:
+            winner = load_results(PROJECT_ROOT)["selected_model"]
+            with st.spinner("Scanning with five models..."):
+                predictions = predict_urls(PROJECT_ROOT, urls)
+            primary = predictions[winner]
     except (OSError, ValueError, KeyError, RuntimeError) as error:
         st.error(f"The scan could not complete: {error}")
         return
@@ -103,6 +115,10 @@ def prediction_view() -> None:
             "Source": [item.source for item in items],
             "Predicted class": [label if label is not None else "Invalid URL" for label in primary],
         }), hide_index=True)
+    if use_ensemble:
+        st.caption(f"Combined prediction from {ENSEMBLE_NAME}.")
+        return
+
     st.caption(f"Primary prediction from {winner}, selected by cross-validation.")
 
     with st.expander("Predictions from all five models"):
@@ -275,7 +291,7 @@ def data_view() -> None:
             return
 
     st.write(f"{len(frame):,} rows")
-    st.dataframe(frame.head(20), use_container_width=True)
+    st.dataframe(frame.head(20), alt="Preview of the selected URL dataset")
     if "type" in frame.columns:
         counts = frame["type"].value_counts()
         fig, axis = plt.subplots()
@@ -294,23 +310,24 @@ def data_view() -> None:
     st.subheader("Saved model results")
     split = saved["split"]
     st.caption(f"Saved training run: {split['train']:,} training URLs and {split['test']:,} test URLs.")
+    st.caption("F1 gives each of the four URL classes equal weight.")
     comparison = []
     for row in saved["models"]:
         comparison.append({
             "Model": row["model"],
             "CV accuracy": row["cv_accuracy_mean"],
-            "CV macro-F1": row["cv_macro_f1_mean"],
+            "CV F1": row["cv_macro_f1_mean"],
             "Test accuracy": row["test"]["accuracy"],
             "Test precision": row["test"]["precision_macro"],
             "Test recall": row["test"]["test_recall_macro"]
             if "test_recall_macro" in row["test"]
             else row["test"]["recall_macro"],
-            "Test macro-F1": row["test"]["f1_macro"],
+            "Test F1": row["test"]["f1_macro"],
             "Test ROC-AUC": row["test"]["roc_auc_ovr_macro"],
         })
     st.dataframe(
         pd.DataFrame(comparison).set_index("Model").style.format("{:.4f}"),
-        use_container_width=True,
+        alt="Cross-validation and test results for the saved models",
     )
 
     model_name = st.selectbox(

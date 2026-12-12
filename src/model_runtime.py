@@ -6,8 +6,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from src.data_prep import CLASSES
-from src.feature_extractor import FEATURE_COLUMNS, FEATURE_SCHEMA_VERSION, extract_features
+from src.feature_extractor import CLASSES, FEATURE_COLUMNS, FEATURE_SCHEMA_VERSION, extract_features
 
 
 TRUSTED_MODEL_FILES = {
@@ -17,6 +16,10 @@ TRUSTED_MODEL_FILES = {
     "XGBoost": "xgboost.joblib",
     "Support Vector Machine (SVM)": "svm.joblib",
 }
+ENSEMBLE_NAME = "XGBoost + Random Forest"
+ENSEMBLE_FILE = Path("artifacts/models/xgboost_random_forest.joblib")
+ENSEMBLE_WEIGHTS = {"XGBoost": 0.20, "Random Forest": 0.80}
+ENSEMBLE_PHISHING_OFFSET = 0.05
 
 
 def load_results(root: Path) -> dict:
@@ -54,13 +57,13 @@ def _predict_labels(pipeline, valid: pd.DataFrame, class_order, row_count: int) 
 
 def predict_fitted_urls(pipeline, class_order, urls: list[str]) -> list[str | None]:
     frame = url_feature_frame(urls)
-    return _predict_labels(pipeline, frame.loc[frame["hostname_length"].notna()], class_order, len(frame))
+    return _predict_labels(pipeline, frame.dropna(subset=["hostname_length"]), class_order, len(frame))
 
 
 def predict_urls(root: Path, urls: list[str]) -> dict[str, list[str | None]]:
     """Classify usable URLs and leave invalid entries at their original positions."""
     frame = url_feature_frame(urls)
-    valid = frame.loc[frame["hostname_length"].notna()]
+    valid = frame.dropna(subset=["hostname_length"])
     if valid.empty:
         return {name: [None] * len(urls) for name in TRUSTED_MODEL_FILES}
 
@@ -69,6 +72,35 @@ def predict_urls(root: Path, urls: list[str]) -> dict[str, list[str | None]]:
         name: _predict_labels(load_model(root, name), valid, class_order, len(frame))
         for name in TRUSTED_MODEL_FILES
     }
+
+
+def ensemble_class_ids(models, features: pd.DataFrame):
+    """Combine scores in class order and return the highest-scoring class IDs."""
+    scores = sum(
+        weight * models[name].predict_proba(features)
+        for name, weight in ENSEMBLE_WEIGHTS.items()
+    )
+    scores[:, CLASSES.index("phishing")] += ENSEMBLE_PHISHING_OFFSET
+    return scores.argmax(axis=1)
+
+
+def predict_ensemble_urls(root: Path, urls: list[str]) -> list[str | None]:
+    """Classify valid URLs using the separately fitted XGBoost and Random Forest pair."""
+    frame = url_feature_frame(urls)
+    valid = frame.dropna(subset=["hostname_length"])
+    labels: list[str | None] = [None] * len(frame)
+    if valid.empty:
+        return labels
+
+    bundle = joblib.load(root / ENSEMBLE_FILE)
+    if (bundle["feature_schema_version"] != FEATURE_SCHEMA_VERSION
+            or bundle["feature_order"] != list(FEATURE_COLUMNS)
+            or bundle["class_order"] != list(CLASSES)):
+        raise ValueError("Regenerate the ensemble from notebooks/xgboost_random_forest.ipynb for the current schema.")
+
+    for index, label in zip(valid.index, ensemble_class_ids(bundle["models"], valid), strict=True):
+        labels[index] = CLASSES[int(label)]
+    return labels
 
 
 def predict_url(root: Path, model_name: str, url: str) -> tuple[str, dict[str, float]]:

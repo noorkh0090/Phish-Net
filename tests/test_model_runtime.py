@@ -1,7 +1,13 @@
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
-from src.model_runtime import TRUSTED_MODEL_FILES, load_results, load_model, predict_url, predict_urls
+import numpy as np
+
+from src.model_runtime import (
+    TRUSTED_MODEL_FILES, ensemble_class_ids, load_model, load_results,
+    predict_ensemble_urls, predict_url, predict_urls, url_feature_frame,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +78,24 @@ class ModelRuntimeTests(unittest.TestCase):
             with self.subTest(model=name):
                 self.assertIsNotNone(labels[0])
                 self.assertEqual(labels, [labels[0]] * len(variants))
+
+    def test_ensemble_combines_scores_before_choosing_a_class(self):
+        models = {
+            "XGBoost": Mock(predict_proba=Mock(return_value=np.array([
+                [0.65, 0.05, 0.25, 0.05], [0.10, 0.80, 0.05, 0.05],
+            ]))),
+            "Random Forest": Mock(predict_proba=Mock(return_value=np.array([
+                [0.40, 0.05, 0.50, 0.05], [0.10, 0.80, 0.05, 0.05],
+            ]))),
+        }
+        features = url_feature_frame(["example.test", "example.org"])
+        self.assertEqual(ensemble_class_ids(models, features).tolist(), [2, 1])
+
+    def test_ensemble_prediction_keeps_invalid_rows_in_place(self):
+        urls = ["example.test", "mailto:user@example.test", "https://example.test/"]
+        labels = predict_ensemble_urls(ROOT, urls)
+        self.assertIn(labels[0], load_results(ROOT)["class_order"])
+        self.assertEqual(labels, [labels[0], None, labels[0]])
 
 
 if __name__ == "__main__":
