@@ -4,6 +4,7 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
+- [x] **DONE** Phase 11 [Standard external challenge, section 14](notebooks/train_and_test.ipynb) and [frozen panel](data/external/phase11.csv). 1,000 distinct domain groups, 250 per class. All 5,000 predictions match Standard. 62 tests passed. Published benign proxies and incomplete incident provenance limit final claims. Independent verification of legitimate downloads remains open.
 - [x] **DONE** Phase 10 [Standard audit, importance, pruning, replacements and tuning](notebooks/train_and_test.ipynb) section 13. Verified stored metrics and [regression checks](tests/test_model_runtime.py). Completed 800 paired fold fits on 27,889 eligible rows, including the full 934 group. No alternative met all predeclared criteria. Keep the five Phase 9 models and 18 inputs. Plus and ensemble frozen.
 - Verified Standard URL, CSV column selection, PDF, TXT, exported predictions, displayed scores and temporary default training with AppTest. Verified phish locally and ran phishtest (62 passed). Two malformed records remain preserved. No independent external evaluation.
 
