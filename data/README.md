@@ -23,7 +23,7 @@ Regenerate the export from the project root with `uv run --locked python -m src.
 
 ## URL and label audit of the expanded sample
 
-The [EDA notebook](../notebooks/eda.ipynb) finds 40,000 unique address keys, no label conflicts on those keys, and 18,073 rows in mixed-label feature vectors. One URL fails runtime host validation. Keep all 40,000 rows for the course split to reproduce arm B. The grouped diagnostic excludes that single invalid row from its 28,024 development rows.
+The sample has 40,000 unique address keys and no label conflicts on those keys. The [EDA notebook](../notebooks/eda.ipynb) finds 18,073 rows in mixed-label feature vectors. One URL fails runtime host validation. Keep all 40,000 rows for the course split to reproduce arm B. The grouped diagnostic excludes that single invalid row from its 28,024 development rows.
 
 The seed-42 stratified test has zero shared address keys and 4,650 rows with domain groups present in training. Scores are exploratory. The [historical external panel](external/phase11.csv) stays separate from training. Five of its groups overlap B, leaving 995 for comparison.
 

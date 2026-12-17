@@ -4,6 +4,8 @@ Given a URL, predict one of four dataset labels: `benign`, `phishing`, `malware`
 
 ## Ready to reuse
 
+- [x] **DONE** Condense [EDA](notebooks/eda.ipynb) and move overlap checks to optional section 7 of [training](notebooks/train_and_test.ipynb).
+
 - [x] **DONE** Simplify [EDA](notebooks/eda.ipynb), [training inputs](notebooks/train_and_test.ipynb) and [scanning](streamlit_app.py). Nonblank, non-comment Python lines in the app, modules and notebook code cells fell from 1,664 to 1,442 (13.34%). All 62 tests passed. The 40,000 feature rows, folds and predicted classes on 12,007 inputs matched the pre-refactor checkout.
 
 - [x] **DONE** Compare 18 versus 16 inputs on the [previous 40k sample](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/data/processed/malicious_urls_40k_difficulty_weighted.csv). Retain both features. All four non-GNB models missed more phishing as benign on the historical test and grouped folds.
@@ -130,7 +132,7 @@ Keep the 18 inputs. No configuration reached 80% on grouped folds and 60% on bot
 - [x] **DONE** Phase 6 [Standard and Plus modes](README.md#local-setup). Direct deployment defaults to Standard with URL prediction and saved results. Both modes verified locally with all 61 suite tests passing.
 - [x] **DONE** Phase 6 [paired grouped validation](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/notebooks/train_and_test.ipynb) section 10. Retain unweighted 18 inputs. B improved every fold but lacks benign executable coverage. C increased false alerts and malicious passes.
 
-- [x] **DONE** [Core, extended and test commands](README.md#local-setup) and [EDA sections 6 and 7](notebooks/eda.ipynb). Verified both app modes, saved pipelines and 61 tests. All 934 Fold 3 addresses retained. No retraining.
+- [x] **DONE** [Core, extended and test commands](README.md#local-setup) and [archived EDA sections 6 and 7](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/notebooks/eda.ipynb). Verified both app modes, saved pipelines and 61 tests. All 934 Fold 3 addresses retained. No retraining.
 
 - [x] **DONE** Phase 4 [EDA section 5](notebooks/eda.ipynb) and [training section 9](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/notebooks/train_and_test.ipynb). Compared the same five grouped folds with 18, 19 and 23 inputs. Fold 3 retained its 934-row group. Keep 18 deployed. Suffix length improved every fold's F1 but added 245 malicious passes.
 - Verification used the project Python with `-B -m unittest discover -s tests` (61 passed), Python stdin with jupyter_client for the two fresh-kernel sections and Streamlit AppTest for local sign-in, scan, results and lab views. Loaded five saved models and the optional pair. Checked notebook syntax and links and ran `git diff --check`. Skipped the full historical grid, artifact export and live deployment check. Historical scores remain separate from independent evaluation.
