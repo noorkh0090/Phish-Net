@@ -38,7 +38,7 @@ In **Predict**, enter a URL or select File. Choose a URL column for CSV uploads.
 
 In **Train model**, upload a labeled CSV with url and type columns and select one of five classifiers. Standard uses the existing defaults on the full stratified 70% training partition. Plus also offers quick sampling and editable hyperparameters. Scan from this tab with the temporary session model. Predict keeps using the saved pipelines.
 
-The training notebook and app use the expanded 40,000-row CSV with a stratified 70/30 training and test split in the notebook. See [data/README.md](data/README.md) for file paths, class counts and checksums. The [project plan](PROJECT_PLAN.md) describes the training protocol and application requirements.
+The training notebook and app use [sample B](data/README.md) with 20,000 retained and 20,000 new URLs with a stratified 70/30 training and test split in the notebook. See [data/README.md](data/README.md) for file paths, class counts and checksums. The [project plan](PROJECT_PLAN.md) describes the training protocol and application requirements.
 
 Rebuild the ordered feature CSV from the repository root:
 
@@ -48,15 +48,9 @@ uv run --locked python -m src.feature_extractor
 
 Feature extraction represents an omitted web path as `/`. Keep the original URLs in the source CSV and regenerate the features and model artifacts together whenever feature definitions change.
 
-Open [train_and_test.ipynb](notebooks/train_and_test.ipynb) in VS Code or Jupyter with the project Python environment. For Phase 9, use a fresh project kernel and the pinned offline PSL. Run sections 1 and 2, only the evaluate function definition in section 7, then all of section 12. This uses the existing trusted project pipelines and results as the reference, then replaces the five models, results and chart after verification. Sections 3-8 describe the archived course grid and its older export. Running that export would revert the active settings. The reused 30% scores are exploratory. The app loads those files through [model_runtime.py](src/model_runtime.py).
+Open [train_and_test.ipynb](notebooks/train_and_test.ipynb) with the project kernel. Run sections 1-5 in order to compare the five models and view one feature importance heatmap. Section 6 replaces the five local pipelines, results JSON and [image used by Streamlit](report/feature-importance.png). The reused 30% test scores are exploratory.
 
-For offline diagnostics, run [EDA](notebooks/eda.ipynb) sections 5 through 7 in order. These cover quality, split overlap and the Fold 3 group of 934 URLs. Shared offline checks live in [evaluation.py](src/evaluation.py). Run training section 9 separately in clean Jupyter kernels using the project environment. The latter compares grouped folds for 18, 19 and 23 features. Both diagnostics need the [pinned offline PSL](docs/EVALUATION_PROTOCOL.md). Set PHISHNET_PSL to the trusted CLI path if needed. Neither the course evaluation on the reused split nor the grouped development scores constitute independent final testing.
-
-Run [training section 10](notebooks/train_and_test.ipynb) independently with the same offline PSL for the three Phase 6 grouped XGBoost comparisons. It reconstructs section 9 eligibility and reports population standard deviations. The 18-feature unweighted baseline remains deployed.
-
-[Section 11](notebooks/train_and_test.ipynb) contains the executed Phase 8 comparison. Running just that section in a clean project kernel reconstructs the section 9 grouped assignment and performs 30 development fits. Review the saved outputs without rerunning to avoid another 30 fits. No production export.
-
-Read [section 13](notebooks/train_and_test.ipynb) for the Standard metric audit and paired ablations. Run it alone in a clean project kernel with the offline PSL only when reproduction is needed. It performs 800 development fits and does not write production artifacts. The retained configuration uses the Phase 9 pipelines. Plus development is frozen.
+[EDA](notebooks/eda.ipynb) contains the data checks. The [archived training notebook](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/notebooks/train_and_test.ipynb) preserves the earlier grids, grouped experiments and external evaluations. Its grouped diagnostics use the [pinned offline PSL](docs/EVALUATION_PROTOCOL.md).
 
 In **phishplus** under **Predict**, choose **XGBoost + Random Forest** to scan a URL or file with the weighted pair. Run [xgboost_random_forest.ipynb](notebooks/xgboost_random_forest.ipynb) to refit and export that option after updating the training data or base model settings.
 

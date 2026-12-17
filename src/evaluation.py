@@ -17,7 +17,7 @@ from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold, Str
 
 from src.feature_extractor import (
     CLASSES, CONTROL, FEATURE_COLUMNS, WORKING_SAMPLE_PATH, _address_text,
-    _split_address_text, extract_features, extract_hostname, usable_url,
+    _feature_address, extract_features, extract_hostname, usable_url,
 )
 
 SEED = 42
@@ -157,22 +157,16 @@ ESCAPE = re.compile(r"%[0-9a-fA-F]{2}")
 
 
 def entropy(text):
-    if not text:
-        return 0.0
     n = len(text)
     return fsum((c / n) * log2(n / c) for c in Counter(text).values())
 
 
 def candidates(url, domain, group):
     """Use a Phase 1 registrable domain or None for IPs and unresolved hosts."""
-    address = _address_text(url)
-    parts = _split_address_text(address, url)
+    address, parts = _feature_address(url)
     if not parts:
         raise ValueError("A parseable web address is required.")
     host = parts.hostname
-    if not parts.path:
-        end = len(parts.netloc)
-        address = address[:end] + "/" + address[end:]
     if group == "A":
         return (entropy(host), entropy(parts.path or "/"), entropy(parts.query),
                 sum(c.isalpha() for c in address) / len(address),
@@ -262,17 +256,18 @@ def composition(domain):
 def feature_frame(urls, columns):
     """Shared experimental path for a Series of one or many eligible URLs."""
     frame = pd.DataFrame(map(extract_features, urls), index=urls.index)
-    if set(columns) - set(BASE):
-        domains = [None] * len(urls)
-        if set(columns).intersection(GROUPS["B"] + tuple(COMPOSITION)):
-            hosts = urls.map(extract_hostname).map(domain_host)
-            lookup = registrable_domains(hosts)
-            domains = [lookup.get(h) for h in hosts]
-        for group in GROUPS:
-            if set(columns).intersection(GROUPS[group]):
-                frame[list(GROUPS[group])] = [candidates(u, d, group) for u, d in zip(urls, domains)]
-        if set(columns).intersection(COMPOSITION):
-            frame[COMPOSITION] = list(map(composition, domains))
+    extra = set(columns).difference(BASE)
+    if not extra:
+        return frame[columns]
+    domains = [None] * len(urls)
+    if extra.intersection((*GROUPS["B"], *COMPOSITION)):
+        hosts = urls.map(extract_hostname).map(domain_host)
+        domains = list(map(registrable_domains(hosts).get, hosts))
+    for group, names in GROUPS.items():
+        if extra.intersection(names):
+            frame[list(names)] = [candidates(u, d, group) for u, d in zip(urls, domains)]
+    if extra.intersection(COMPOSITION):
+        frame[COMPOSITION] = list(map(composition, domains))
     return frame[columns]
 
 
@@ -291,14 +286,14 @@ def development_data(source=WORKING_SAMPLE_PATH):
     keys = comparison_keys(raw.url, data)
     codes = pd.Categorical(raw.type, categories=CLASSES).codes
     (train, _), folds = development_splits(codes, keys.group)
-    if len(train) != 27913 or not np.array_equal(np.sort(np.concatenate([b for _, b in folds])), train):
-        raise ValueError("Check Phase 1 split")
+    if not np.array_equal(np.sort(np.concatenate([b for _, b in folds])), train):
+        raise ValueError("Validation folds must cover every development row exactly once.")
     dev = raw.loc[train]
     conflict = dev.type.groupby(keys.address.loc[train]).transform("nunique").gt(1)
     invalid = ~dev.url.map(usable_url)
     print("Conflict IDs", dev.index[conflict].tolist(), "invalid", dev.index[invalid].tolist())
     eligible = dev.index[~(invalid | conflict)]
-    if len(eligible) != 27889 or invalid.any():
-        raise ValueError("Unexpected eligibility change. Re-audit before comparing runs.")
+    if set(dev.loc[eligible, "type"]) != set(CLASSES):
+        raise ValueError("Eligible development data must include all four classes.")
     assert data.loc[train, BASE].equals(feature_frame(dev.url, BASE))
     return dev, eligible, folds, keys.loc[train]

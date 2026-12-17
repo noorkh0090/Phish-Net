@@ -49,7 +49,7 @@ Baseline `8ec38ab`. Read-only diagnostics on the active 40,000 URLs and trusted 
 
 ### 5. Source shift — High · Confirmed
 
-**Problem and evidence.** Explicit HTTP(S) occurs on 1,109/12,529 benign and 9,075/9,075 defacement URLs. [Extraction](../src/feature_extractor.py) strips this prefix. Other source cues may persist. The [retired binary source](../data/README.md#historical-source-check) had no benign interior pages.
+**Problem and evidence.** Explicit HTTP(S) occurs on 1,109/12,529 benign and 9,075/9,075 defacement URLs. [Extraction](../src/feature_extractor.py) strips this prefix. Other source cues may persist. The [retired binary source](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/data/README.md#historical-source-check) had no benign interior pages.
 
 **Impact.** Severe homepage false alarms on this source. The sample cannot measure benign interior pages or four-class deployment performance. Prefix prevalence alone does not establish feature leakage.
 
@@ -65,7 +65,7 @@ Baseline `8ec38ab`. Read-only diagnostics on the active 40,000 URLs and trusted 
 
 ### 7. Indistinguishable inputs — High · Limitation
 
-**Problem and evidence.** Grouping [the feature export](../data/processed/malicious_urls_40k_difficulty_weighted_features.csv) by all 18 numeric columns yields 23,894 vectors. 952 vectors span multiple classes and cover 6,827 rows. 5,597 test rows share a vector with training.
+**Problem and evidence.** Grouping [the feature export](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/data/processed/malicious_urls_40k_difficulty_weighted_features.csv) by all 18 numeric columns yields 23,894 vectors. 952 vectors span multiple classes and cover 6,827 rows. 5,597 test rows share a vector with training.
 
 **Impact.** Any deterministic classifier of these vectors must misclassify at least 2,567 current rows even with a per-vector majority oracle. This is an in-sample bound. Shared vectors alone do not establish leakage or incorrect labels.
 

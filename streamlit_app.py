@@ -1,3 +1,4 @@
+from io import StringIO
 from pathlib import Path
 import sys
 from time import perf_counter
@@ -8,77 +9,52 @@ import pandas as pd
 import streamlit as st
 
 from src.feature_extractor import WORKING_SAMPLE_PATH
-from src.feature_importance import importance_pairs, plot_importance
-from src.file_extractor import (
-    ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text,
-)
-from src.model_runtime import (
-    ENSEMBLE_NAME, load_results, predict_ensemble_urls, predict_fitted_urls,
-    predict_urls,
-)
+from src.file_extractor import ExtractedURL, extract_urls_from_csv, extract_urls_from_pdf, extract_urls_from_text
+from src.model_runtime import ENSEMBLE_NAME, load_results, predict_ensemble_urls, predict_fitted_urls, predict_urls
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 EXTENDED = "--plus" in sys.argv[1:]
 
 
-def show_demo_sign_in() -> bool:
-    if st.session_state.get("demo_entered"):
-        return True
-
-    st.title("Phish-Net")
-    st.subheader("Demo sign-in")
-    st.caption("Use any name and a made-up password to continue.")
-    with st.form("sign-in"):
-        name = st.text_input("Name")
-        password = st.text_input("Demo password", type="password")
-        submitted = st.form_submit_button("Continue")
-    if submitted:
-        if name.strip() and password.strip():
-            st.session_state["demo_entered"] = True
-            st.rerun()
-        st.error("Enter a name and a demo password.")
-    return False
-
-
 def scan_input(key: str) -> tuple[str, list[ExtractedURL]] | None:
     mode = st.radio("Input", ["URL", "File"], horizontal=True, key=f"{key}-mode")
     if mode == "URL":
         url = st.text_input("URL", key=f"{key}-url").strip()
-        submitted = st.button("Scan", key=f"{key}-button", type="primary", disabled=not url)
-        if not submitted:
+        if st.button("Scan", key=f"{key}-button", type="primary", disabled=not url):
+            return mode, [ExtractedURL(url, "Direct input")]
+        return
+
+    upload = st.file_uploader("CSV, PDF or TXT file", type=["csv", "pdf", "txt"], key=f"{key}-file")
+    if upload is None:
+        return
+    content = upload.getvalue()
+    extension = Path(upload.name).suffix.lower()
+    try:
+        if extension == ".csv":
+            columns = pd.read_csv(StringIO(content.decode("utf-8-sig")), nrows=0).columns.tolist()
+            default = columns.index("url") if "url" in columns else 0
+            column = st.selectbox("CSV URL column", columns, index=default, key=f"{key}-column")
+        if not st.button("Scan", key=f"{key}-button", type="primary"):
             return
-        items = [ExtractedURL(url, "Direct input")]
-    else:
-        upload = st.file_uploader("CSV, PDF or TXT file", type=["csv", "pdf", "txt"], key=f"{key}-file")
-        if upload is None:
-            return
-        content = upload.getvalue()
-        extension = Path(upload.name).suffix.lower()
-        try:
-            if extension == ".csv":
-                columns = pd.read_csv(pd.io.common.StringIO(content.decode("utf-8-sig")), nrows=0).columns.tolist()
-                column = st.selectbox("CSV URL column", columns, index=columns.index("url") if "url" in columns else 0,
-                                      key=f"{key}-column")
-            if not st.button("Scan", key=f"{key}-button", type="primary"):
-                return
-            if extension == ".csv":
-                _, items = extract_urls_from_csv(content, column)
-            elif extension == ".pdf":
-                items = extract_urls_from_pdf(content)
-            else:
-                items = [
-                    item
-                    for number, line in enumerate(content.decode("utf-8-sig").splitlines(), 1)
-                    for item in extract_urls_from_text(line, f"line {number}")
-                ]
-        except (UnicodeDecodeError, ValueError, RuntimeError) as error:
-            st.error(f"The file could not be scanned: {error}")
-            return
-        if not items:
-            st.warning("No usable URLs were found in the uploaded file.")
-            return
-    return mode, items
+        if extension == ".csv":
+            _, items = extract_urls_from_csv(content, column)
+        elif extension == ".pdf":
+            items = extract_urls_from_pdf(content)
+        else:
+            lines = content.decode("utf-8-sig").splitlines()
+            items = [url for i, line in enumerate(lines, 1) for url in extract_urls_from_text(line, f"line {i}")]
+    except (UnicodeDecodeError, ValueError, RuntimeError) as error:
+        st.error(f"The file could not be scanned: {error}")
+        return
+    if items:
+        return mode, items
+    st.warning("No usable URLs were found in the uploaded file.")
+
+
+def scan_results(items, labels, column="Predicted class"):
+    return pd.DataFrame({"URL": [item.url for item in items], "Source": [item.source for item in items],
+                         column: [label or "Invalid URL" for label in labels]})
 
 
 def prediction_view() -> None:
@@ -87,30 +63,24 @@ def prediction_view() -> None:
         "Prediction mode", ["All five models", ENSEMBLE_NAME],
         default="All five models", key="prediction-mode",
     ) == ENSEMBLE_NAME
-    scan = scan_input("scan")
-    if scan is None:
+    if not (scan := scan_input("scan")):
         return
     mode, items = scan
     urls = [item.url for item in items]
 
     try:
-        if use_ensemble:
-            with st.spinner(f"Scanning with {ENSEMBLE_NAME}..."):
+        with st.spinner(f"Scanning with {ENSEMBLE_NAME if use_ensemble else 'five models'}..."):
+            if use_ensemble:
                 primary = predict_ensemble_urls(PROJECT_ROOT, urls)
-        else:
-            winner = load_results(PROJECT_ROOT)["selected_model"]
-            with st.spinner("Scanning with five models..."):
+            else:
+                winner = load_results(PROJECT_ROOT)["selected_model"]
                 predictions = predict_urls(PROJECT_ROOT, urls)
-            primary = predictions[winner]
+                primary = predictions[winner]
     except (OSError, ValueError, KeyError, RuntimeError) as error:
         st.error(f"The scan could not complete: {error}")
         return
 
-    results = pd.DataFrame({
-        "URL": urls,
-        "Source": [item.source for item in items],
-        "Predicted class": [label if label is not None else "Invalid URL" for label in primary],
-    })
+    results = scan_results(items, primary)
     if mode == "URL":
         if primary[0] is None:
             st.error("Invalid URL. Enter a web address with a valid hostname.")
@@ -134,10 +104,9 @@ def prediction_view() -> None:
             st.dataframe(details, hide_index=True)
 
     # Keep spreadsheet programs from interpreting untrusted URL text as formulas.
-    export = results.copy()
-    risky = export.URL.str.match(r"\s*[=+@-]")
-    export.loc[risky, "URL"] = "'" + export.loc[risky, "URL"]
-    st.download_button("Download results CSV", export.to_csv(index=False).encode("utf-8-sig"),
+    risky = results.URL.str.match(r"\s*[=+@-]")
+    results.loc[risky, "URL"] = "'" + results.loc[risky, "URL"]
+    st.download_button("Download results CSV", results.to_csv(index=False).encode("utf-8-sig"),
                        file_name="predictions.csv", mime="text/csv", on_click="ignore")
 
 
@@ -223,8 +192,7 @@ def training_view() -> None:
     if EXTENDED:
         with st.expander("Applied settings"):
             st.write(active["params"])
-    scan = scan_input("lab-scan")
-    if scan is None:
+    if not (scan := scan_input("lab-scan")):
         return
     _, items = scan
     try:
@@ -233,11 +201,7 @@ def training_view() -> None:
     except (OSError, ValueError, KeyError, RuntimeError) as error:
         st.error(f"The scan could not complete: {error}")
         return
-    st.dataframe(pd.DataFrame({
-        "URL": [item.url for item in items],
-        "Source": [item.source for item in items],
-        "Trained model prediction": [label if label is not None else "Invalid URL" for label in labels],
-    }), hide_index=True)
+    st.dataframe(scan_results(items, labels, "Trained model prediction"), hide_index=True)
 
 
 @st.cache_data
@@ -245,33 +209,23 @@ def load_data(path: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
-def feature_importance_view(saved: dict) -> None:
+def feature_importance_view() -> None:
     st.subheader("Feature importance")
-    comparison = saved.get("permutation_feature_importance", {})
-    if comparison:
-        st.caption(
-            f"Compare the five test permutation charts using the same {comparison['test_sample_rows']:,} test URLs."
-        )
-
-    for charts, explanation in importance_pairs(saved):
-        with st.container(border=True):
-            for slot, (name, values, label) in zip(st.columns(len(charts)), charts, strict=True):
-                fig, axis = plt.subplots(figsize=(8, 6), layout="constrained")
-                plot_importance(axis, name, values, label)
-                slot.pyplot(fig, alt=f"Feature importance for {name}")
-                plt.close(fig)
-            st.caption(explanation)
-
-    figure_path = PROJECT_ROOT / "report" / "feature-importance.png"
-    if comparison and figure_path.is_file():
-        st.download_button("Download comparison for all five models", figure_path.read_bytes(),
-                           file_name=figure_path.name, mime="image/png", on_click="ignore")
+    path = PROJECT_ROOT / "report" / "feature-importance.png"
+    if not path.is_file():
+        st.warning("The feature importance report is unavailable.")
+        return
+    image = path.read_bytes()
+    st.image(image, alt="F1 drop for each of the 18 URL features across all five models")
+    st.caption("Darker cells indicate a larger drop in F1 when the feature is shuffled.")
+    st.download_button("Download comparison for all five models", image,
+                       file_name=path.name, mime="image/png", on_click="ignore")
 
 
 def roc_view(model_name: str, test: dict, class_order: list[str]) -> None:
     st.subheader("ROC curves")
     curves = test.get("roc_curves_ovr")
-    if not curves or any(label not in curves for label in class_order):
+    if not curves or not set(class_order).issubset(curves):
         st.info("ROC curves are unavailable in this results export. Run the evaluation and export cells in the training notebook.")
         return
 
@@ -293,11 +247,10 @@ def data_view() -> None:
     st.write(f"{len(frame):,} rows")
     st.dataframe(frame.head(20), alt="Preview of the selected URL dataset")
     counts = frame["type"].value_counts()
-    fig, axis = plt.subplots()
-    counts.plot(kind="bar", ax=axis)
-    axis.set_xlabel("Class")
-    axis.set_ylabel("Rows")
+    fig, ax = plt.subplots()
+    counts.plot.bar(ax=ax, xlabel="Class", ylabel="Rows")
     st.pyplot(fig)
+    plt.close(fig)
     st.dataframe(counts.rename("count"))
 
     try:
@@ -310,67 +263,57 @@ def data_view() -> None:
     split = saved["split"]
     st.caption(f"Saved training run: {split['train']:,} training URLs and {split['test']:,} test URLs.")
     st.caption("F1 gives each of the four URL classes equal weight.")
+    models = {row["model"]: row for row in saved["models"]}
     comparison = []
-    for row in saved["models"]:
-        comparison.append({
-            "Model": row["model"],
-            "CV accuracy": row["cv_accuracy_mean"],
-            "CV F1": row["cv_macro_f1_mean"],
-            "Test accuracy": row["test"]["accuracy"],
-            "Test precision": row["test"]["precision_macro"],
-            "Test recall": row["test"]["test_recall_macro"]
-            if "test_recall_macro" in row["test"]
-            else row["test"]["recall_macro"],
-            "Test F1": row["test"]["f1_macro"],
-            "Test ROC-AUC": row["test"]["roc_auc_ovr_macro"],
-        })
-    st.dataframe(
-        pd.DataFrame(comparison).set_index("Model").style.format("{:.4f}"),
-        alt="Cross-validation and test results for the saved models",
-    )
+    for name, row in models.items():
+        test = row["test"]
+        recall = test["test_recall_macro"] if "test_recall_macro" in test else test["recall_macro"]
+        comparison.append([name, row["cv_accuracy_mean"], row["cv_macro_f1_mean"], test["accuracy"],
+                           test["precision_macro"], recall, test["f1_macro"], test["roc_auc_ovr_macro"]])
+    columns = ["Model", "CV accuracy", "CV F1", "Test accuracy", "Test precision", "Test recall", "Test F1", "Test ROC-AUC"]
+    table = pd.DataFrame(comparison, columns=columns).set_index("Model")
+    st.dataframe(table.style.format("{:.4f}"), alt="Cross-validation and test results for the saved models")
 
-    model_name = st.selectbox(
-        "Model for confusion matrix and ROC curves",
-        [row["model"] for row in saved["models"]],
-        index=[row["model"] for row in saved["models"]].index(saved["selected_model"]),
-        key="evaluation-model",
-    )
-    selected = next(row for row in saved["models"] if row["model"] == model_name)
-    matrix = np.asarray(selected["test"]["confusion_matrix"])
+    names = list(models)
+    model_name = st.selectbox("Model for confusion matrix and ROC curves", names,
+                              index=names.index(saved["selected_model"]), key="evaluation-model")
+    test = models[model_name]["test"]
+    classes = saved["class_order"]
+    ticks = range(len(classes))
     fig, axis = plt.subplots()
-    image = axis.imshow(matrix, cmap="Blues")
-    axis.set_xticks(range(len(saved["class_order"])))
-    axis.set_yticks(range(len(saved["class_order"])))
-    axis.set_xticklabels(saved["class_order"], rotation=45, ha="right")
-    axis.set_yticklabels(saved["class_order"])
-    axis.set_xlabel("Predicted")
-    axis.set_ylabel("Actual")
-    for row_index in range(matrix.shape[0]):
-        for column_index in range(matrix.shape[1]):
-            axis.text(column_index, row_index, str(matrix[row_index, column_index]),
-                      ha="center", va="center")
+    image = axis.imshow(test["confusion_matrix"], cmap="Blues")
+    axis.set_xticks(ticks, classes, rotation=45, ha="right")
+    axis.set_yticks(ticks, classes)
+    axis.set(xlabel="Predicted", ylabel="Actual")
+    for (row, col), count in np.ndenumerate(test["confusion_matrix"]):
+        axis.text(col, row, str(count), ha="center", va="center")
     fig.colorbar(image, ax=axis)
     st.pyplot(fig, alt=f"Held-out confusion matrix for {model_name}")
     plt.close(fig)
-
-    roc_view(model_name, selected["test"], saved["class_order"])
-    feature_importance_view(saved)
+    roc_view(model_name, test, classes)
+    feature_importance_view()
 
 
 st.set_page_config(page_title="Phish-Net", page_icon="🛡️", layout="wide")
-if not show_demo_sign_in():
+if not st.session_state.get("demo_entered"):
+    st.title("Phish-Net")
+    st.subheader("Demo sign-in")
+    st.caption("Use any name and a made-up password to continue.")
+    with st.form("sign-in"):
+        name = st.text_input("Name")
+        password = st.text_input("Demo password", type="password")
+        submitted = st.form_submit_button("Continue")
+    if submitted:
+        if name.strip() and password.strip():
+            st.session_state["demo_entered"] = True
+            st.rerun()
+        st.error("Enter a name and a demo password.")
     st.stop()
 
 st.title("🛡️ Phish-Net")
-predict_tab, data_tab, training_tab = st.tabs(
-    ["Predict", "Data and results", "Train model"], key="main-tab", on_change="rerun"
-)
-if predict_tab.open:
-    with predict_tab:
-        prediction_view()
-if data_tab.open:
-    with data_tab:
-        data_view()
-if training_tab.open:
-    with training_tab:
-        training_view()
+views = {"Predict": prediction_view, "Data and results": data_view, "Train model": training_view}
+tabs = st.tabs(list(views), key="main-tab", on_change="rerun")
+for tab, render in zip(tabs, views.values(), strict=True):
+    if tab.open:
+        with tab:
+            render()

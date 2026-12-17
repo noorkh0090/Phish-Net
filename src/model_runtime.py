@@ -6,7 +6,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from src.feature_extractor import CLASSES, FEATURE_COLUMNS, FEATURE_SCHEMA_VERSION, extract_features, usable_url
+from src.feature_extractor import CLASSES, FEATURE_COLUMNS, FEATURE_SCHEMA_VERSION, extract_features
 
 
 TRUSTED_MODEL_FILES = {
@@ -23,8 +23,7 @@ ENSEMBLE_PHISHING_OFFSET = 0.05
 
 
 def load_results(root: Path) -> dict:
-    results_path = root / "artifacts" / "results.json"
-    results = json.loads(results_path.read_text(encoding="utf-8"))
+    results = json.loads((root / "artifacts/results.json").read_text(encoding="utf-8"))
     if results.get("feature_order") != list(FEATURE_COLUMNS):
         raise ValueError("Saved feature order does not match the shared extractor.")
     if results.get("feature_schema_version") != FEATURE_SCHEMA_VERSION:
@@ -44,21 +43,22 @@ def load_model(root: Path, model_name: str):
 
 
 def url_feature_frame(urls) -> pd.DataFrame:
-    rows = (extract_features(url) if usable_url(url) else {} for url in urls)
-    return pd.DataFrame(rows, columns=list(FEATURE_COLUMNS), dtype=float)
+    rows = (extract_features(url, validate_host=True) for url in urls)
+    return pd.DataFrame(rows, columns=FEATURE_COLUMNS, dtype=float)
 
 
-def _predict_labels(pipeline, valid: pd.DataFrame, class_order, row_count: int) -> list[str | None]:
+def _predict_labels(predict, valid: pd.DataFrame, class_order, row_count: int) -> list[str | None]:
+    """Keep invalid inputs in place for single, batch and combined predictions."""
     labels = [None] * row_count
     if not valid.empty:
-        for index, label in zip(valid.index, pipeline.predict(valid), strict=True):
+        for index, label in zip(valid.index, predict(valid), strict=True):
             labels[index] = class_order[int(label)]
     return labels
 
 
 def predict_fitted_urls(pipeline, class_order, urls: list[str]) -> list[str | None]:
     frame = url_feature_frame(urls)
-    return _predict_labels(pipeline, frame.dropna(subset=["hostname_length"]), class_order, len(frame))
+    return _predict_labels(pipeline.predict, frame.dropna(subset=["hostname_length"]), class_order, len(frame))
 
 
 def predict_urls(root: Path, urls: list[str]) -> dict[str, list[str | None]]:
@@ -69,18 +69,13 @@ def predict_urls(root: Path, urls: list[str]) -> dict[str, list[str | None]]:
         return {name: [None] * len(urls) for name in TRUSTED_MODEL_FILES}
 
     class_order = load_results(root)["class_order"]
-    return {
-        name: _predict_labels(load_model(root, name), valid, class_order, len(frame))
-        for name in TRUSTED_MODEL_FILES
-    }
+    return {name: _predict_labels(load_model(root, name).predict, valid, class_order, len(frame))
+            for name in TRUSTED_MODEL_FILES}
 
 
 def ensemble_class_ids(models, features: pd.DataFrame):
     """Combine scores in class order and return the highest-scoring class IDs."""
-    scores = sum(
-        weight * models[name].predict_proba(features)
-        for name, weight in ENSEMBLE_WEIGHTS.items()
-    )
+    scores = sum(weight * models[name].predict_proba(features) for name, weight in ENSEMBLE_WEIGHTS.items())
     scores[:, CLASSES.index("phishing")] += ENSEMBLE_PHISHING_OFFSET
     return scores.argmax(axis=1)
 
@@ -89,9 +84,8 @@ def predict_ensemble_urls(root: Path, urls: list[str]) -> list[str | None]:
     """Classify valid URLs using the separately fitted XGBoost and Random Forest pair."""
     frame = url_feature_frame(urls)
     valid = frame.dropna(subset=["hostname_length"])
-    labels: list[str | None] = [None] * len(frame)
     if valid.empty:
-        return labels
+        return [None] * len(frame)
 
     bundle = joblib.load(root / ENSEMBLE_FILE)
     if (bundle["feature_schema_version"] != FEATURE_SCHEMA_VERSION
@@ -99,25 +93,18 @@ def predict_ensemble_urls(root: Path, urls: list[str]) -> list[str | None]:
             or bundle["class_order"] != list(CLASSES)):
         raise ValueError("Regenerate the ensemble from notebooks/xgboost_random_forest.ipynb for the current schema.")
 
-    for index, label in zip(valid.index, ensemble_class_ids(bundle["models"], valid), strict=True):
-        labels[index] = CLASSES[int(label)]
-    return labels
+    return _predict_labels(lambda x: ensemble_class_ids(bundle["models"], x), valid, CLASSES, len(frame))
 
 
 def predict_url(root: Path, model_name: str, url: str) -> tuple[str, dict[str, float]]:
-    if not usable_url(url):
-        raise ValueError("Enter a web URL with a valid hostname.")
     frame = url_feature_frame([url])
+    if frame.hostname_length.isna().any():
+        raise ValueError("Enter a web URL with a valid hostname.")
     pipeline = load_model(root, model_name)
-    results = load_results(root)
-    predicted_id = int(pipeline.predict(frame)[0])
-    probabilities = {}
-    if hasattr(pipeline, "predict_proba"):
-        # Normalize float32 rounding drift only in the returned probability map.
-        scores = pipeline.predict_proba(frame)[0].astype(float)
-        scores /= scores.sum()
-        probabilities = {
-            results["class_order"][int(label)]: float(score)
-            for label, score in zip(pipeline.classes_, scores, strict=True)
-        }
-    return results["class_order"][predicted_id], probabilities
+    classes = load_results(root)["class_order"]
+    predicted = classes[int(pipeline.predict(frame)[0])]
+    if not hasattr(pipeline, "predict_proba"):
+        return predicted, {}
+    scores = pipeline.predict_proba(frame)[0].astype(float)
+    names = (classes[int(label)] for label in pipeline.classes_)
+    return predicted, dict(zip(names, (scores / scores.sum()).tolist(), strict=True))

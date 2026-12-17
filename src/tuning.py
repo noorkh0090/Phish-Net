@@ -14,7 +14,7 @@ from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
-from src.feature_extractor import CLASSES, usable_url
+from src.feature_extractor import CLASSES, COLUMNS, usable_url
 from src.model_runtime import url_feature_frame
 
 
@@ -144,18 +144,16 @@ FAST_TRAIN_ROWS = 5000
 
 def training_rows(content: bytes) -> tuple[pd.DataFrame, int, int]:
     data = pd.read_csv(BytesIO(content), encoding="utf-8-sig", dtype=str, keep_default_na=False)
-    if not {"url", "type"} <= set(data.columns):
+    if not set(COLUMNS).issubset(data):
         raise ValueError("Provide a labeled CSV with url and type columns.")
-    data = data.loc[:, ["url", "type"]].assign(
-        url=data["url"].str.strip(), type=data["type"].str.strip().str.lower()
-    ).drop_duplicates()
-    allowed = ", ".join(CLASSES)
-    if not set(data["type"]) <= set(CLASSES):
-        raise ValueError(f"Use project labels in the type column: {allowed}.")
+    data = data[COLUMNS].apply(lambda col: col.str.strip())
+    data["type"] = data["type"].str.lower()
+    data = data.drop_duplicates()
+    if not data["type"].isin(CLASSES).all():
+        raise ValueError(f"Use project labels in the type column: {', '.join(CLASSES)}.")
     if data["url"].duplicated().any():
         raise ValueError("Resolve URLs with conflicting labels before training.")
-    valid = data["url"].map(usable_url)
-    usable = data.loc[valid]
+    usable = data.loc[data.url.map(usable_url)]
     counts = usable["type"].value_counts()
     if len(counts) < 2 or counts.min() < 2:
         raise ValueError("Provide at least two usable URLs per class from at least two classes.")
@@ -164,7 +162,7 @@ def training_rows(content: bytes) -> tuple[pd.DataFrame, int, int]:
     )
     if train["type"].nunique() != len(counts) or test["type"].nunique() != len(counts):
         raise ValueError("Add examples for the rare labels so each class appears in both partitions.")
-    return train, len(test), int((~valid).sum())
+    return train, len(test), len(data) - len(usable)
 
 
 def training_features(rows: pd.DataFrame, fast: bool) -> tuple[pd.DataFrame, pd.Series, tuple[str, ...]]:
@@ -175,7 +173,7 @@ def training_features(rows: pd.DataFrame, fast: bool) -> tuple[pd.DataFrame, pd.
     classes = tuple(label for label in CLASSES if label in present)
     if sample["type"].nunique() != len(classes):
         raise ValueError("Use the full training partition to include all labels.")
-    labels = sample["type"].map({label: index for index, label in enumerate(classes)})
+    labels = sample["type"].map(classes.index)
     return url_feature_frame(sample["url"]), labels.reset_index(drop=True), classes
 
 

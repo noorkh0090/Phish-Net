@@ -13,6 +13,7 @@ WORKING_SAMPLE_PATH = Path("data/processed/malicious_urls_40k_difficulty_weighte
 COLUMNS = ["url", "type"]
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 SPACE = re.compile(r"\s")
+INVALID_HOST = re.compile(r"[\\\s\x00-\x1f\x7f-\x9f]")
 FEATURE_SCHEMA_VERSION = 2
 _COUNT_SYMBOLS = (
     ("dot_count", "."), ("hyphen_count", "-"), ("slash_count", "/"),
@@ -40,9 +41,8 @@ def _address_text(url: str) -> str:
 
 
 def _split_address_text(address: str, original: str) -> SplitResult | None:
-    if re.match(r"^(?:mailto|tel|data|urn|javascript):", original.strip(), flags=re.IGNORECASE):
-        return None
-    if re.match(r"^[a-z][a-z0-9+.-]*://", address, flags=re.IGNORECASE):
+    if (re.match(r"(?i)^(?:mailto|tel|data|urn|javascript):", original.strip())
+            or re.match(r"(?i)^[a-z][a-z0-9+.-]*://", address)):
         return None
     try:
         # The leading // makes urlsplit read the first component as an authority.
@@ -52,23 +52,25 @@ def _split_address_text(address: str, original: str) -> SplitResult | None:
         _ = parts.port
     except ValueError:
         return None
-    if not hostname:
-        return None
-    decoded_host = unquote(hostname)
-    if "\\" in decoded_host or CONTROL.search(decoded_host) or any(char.isspace() for char in decoded_host):
-        return None
-    return parts
+    return parts if hostname and not INVALID_HOST.search(unquote(hostname)) else None
+
+
+def _feature_address(url: str) -> tuple[str, SplitResult | None]:
+    """Count the root slash for an omitted web path without changing the original parts."""
+    address = _address_text(url)
+    parts = _split_address_text(address, url) if address else None
+    if parts and not parts.path:
+        end = len(parts.netloc)
+        address = address[:end] + "/" + address[end:]
+    return address, parts
 
 
 def extract_hostname(url: str) -> str | None:
     """Return the host of a web URL or bare address, or None for a missing host."""
-    parts = _split_address_text(_address_text(url), url)
-    return parts.hostname if parts else None
+    return getattr(_split_address_text(_address_text(url), url), "hostname", None)
 
 
-def usable_url(url: str) -> bool:
-    """Validate incoming hosts independently of historical feature exports."""
-    host = extract_hostname(url)
+def _valid_host(host: str | None) -> bool:
     if not host:
         return False
     name = unquote(host).removesuffix(".")
@@ -78,47 +80,38 @@ def usable_url(url: str) -> bool:
     )
 
 
+def usable_url(url: str) -> bool:
+    return _valid_host(extract_hostname(url))
+
+
 def hostname_length(url: str) -> int | None:
-    """Count characters in the extracted hostname, including dots and hyphens."""
-    hostname = extract_hostname(url)
-    return len(hostname) if hostname is not None else None
+    return len(host) if (host := extract_hostname(url)) is not None else None
 
 
 def extract_path(url: str) -> str | None:
     """Return the encoded path, empty for an omitted path, or None for an unusable address."""
-    parts = _split_address_text(_address_text(url), url)
-    return parts.path if parts else None
+    return getattr(_split_address_text(_address_text(url), url), "path", None)
 
 
 def path_length(url: str) -> int | None:
-    """Count characters in the encoded path, including slashes."""
-    path = extract_path(url)
-    return len(path) if path is not None else None
+    return len(path) if (path := extract_path(url)) is not None else None
 
 
 def extract_query(url: str) -> str | None:
     """Return the encoded query, empty if absent, or None for an unusable address."""
-    parts = _split_address_text(_address_text(url), url)
-    return parts.query if parts else None
+    return getattr(_split_address_text(_address_text(url), url), "query", None)
 
 
 def query_length(url: str) -> int | None:
-    """Count characters in the encoded query, excluding its leading delimiter."""
-    query = extract_query(url)
-    return len(query) if query is not None else None
+    return len(query) if (query := extract_query(url)) is not None else None
 
 
-def extract_features(url: str) -> dict[str, int | float | None]:
-    """Build one ordered numeric row from inert URL text for training or prediction."""
-    address = _address_text(url)
+def extract_features(url: str, *, validate_host: bool = False) -> dict[str, int | float | None]:
+    """Use stricter host validation for incoming scans, preserving historical exports."""
+    address, parts = _feature_address(url)
     row = dict.fromkeys(FEATURE_COLUMNS)
-    if not address:
+    if not address or (validate_host and (not parts or not _valid_host(parts.hostname))):
         return row
-    parts = _split_address_text(address, url)
-    if parts is not None and not parts.path:
-        # A web URL with an omitted path uses the root path.
-        authority_end = len(parts.netloc)
-        address = address[:authority_end] + "/" + address[authority_end:]
 
     digits = sum("0" <= char <= "9" for char in address)
     row.update(url_length=len(address), digit_count=digits, digit_ratio=digits / len(address))
