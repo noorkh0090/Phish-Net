@@ -1,0 +1,195 @@
+1
+00:00:00,462 --> 00:00:02,616
+What can a link tell you
+before you open it?
+
+2
+00:00:03,587 --> 00:00:08,472
+We built Phish-Net to answer that question
+using just the text of a web address.
+
+3
+00:00:09,901 --> 00:00:11,351
+Let’s try it in the app.
+
+4
+00:00:11,621 --> 00:00:15,290
+In the Predict tab, I’ll enter
+a sample address and press Scan.
+
+5
+00:00:16,000 --> 00:00:17,940
+Phish-Net never visits the site.
+
+6
+00:00:18,130 --> 00:00:20,967
+It looks for patterns
+associated with four labels.
+
+7
+00:00:21,227 --> 00:00:23,936
+Benign, phishing, malware, and defacement.
+
+8
+00:00:25,462 --> 00:00:27,744
+Here, the main prediction is benign.
+
+9
+00:00:28,240 --> 00:00:31,098
+But expand the results
+and you’ll see a disagreement.
+
+10
+00:00:31,594 --> 00:00:35,838
+Four models say benign, while
+Gaussian Naive Bayes says defacement.
+
+11
+00:00:36,334 --> 00:00:40,472
+The app follows XGBoost
+because it won our validation comparison.
+
+12
+00:00:41,503 --> 00:00:44,446
+Now imagine someone sends you
+a whole list of links.
+
+13
+00:00:44,596 --> 00:00:48,585
+I’ll switch to File and upload
+a CSV with four examples.
+
+14
+00:00:48,915 --> 00:00:53,032
+We choose the column that contains
+the addresses, then scan them together.
+
+15
+00:00:53,442 --> 00:00:56,300
+Each result includes
+the original row number.
+
+16
+00:00:56,580 --> 00:01:01,422
+We can download the predictions,
+or scan links from text files and PDFs.
+
+17
+00:01:02,462 --> 00:01:04,467
+What exactly does the model see?
+
+18
+00:01:04,990 --> 00:01:09,341
+First, we remove the web prefix
+and separate the host, path, and query.
+
+19
+00:01:09,865 --> 00:01:14,856
+We measure 18 features, including the
+length of the path and the proportion of digits.
+
+20
+00:01:15,379 --> 00:01:18,472
+Watch what happens when
+we replace login with about.
+
+21
+00:01:18,995 --> 00:01:22,472
+The meaning changes,
+but all 18 numbers stay the same.
+
+22
+00:01:23,462 --> 00:01:27,003
+Our dataset contains 40,000 labeled URLs.
+
+23
+00:01:27,456 --> 00:01:31,957
+We used 28,000 for training
+and reserved 12,000 for testing.
+
+24
+00:01:32,410 --> 00:01:35,951
+Every algorithm used
+the same five validation folds.
+
+25
+00:01:36,405 --> 00:01:41,972
+Each time, we learned how to scale the
+features on four folds and checked performance on the fifth.
+
+26
+00:01:42,962 --> 00:01:47,527
+We ranked the models by macro F1,
+which gives each class equal weight.
+
+27
+00:01:47,874 --> 00:01:53,825
+XGBoost narrowly beat Random Forest,
+averaging 72.02 percent.
+
+28
+00:01:54,173 --> 00:01:58,972
+On the reused test split,
+its accuracy was 71.95 percent.
+
+29
+00:01:59,962 --> 00:02:02,991
+That overall score hides
+an important mistake.
+
+30
+00:02:03,316 --> 00:02:05,001
+Read across the phishing row.
+
+31
+00:02:05,327 --> 00:02:10,446
+The model correctly identified
+1,779 phishing links.
+
+32
+00:02:10,772 --> 00:02:14,014
+But it also called 1,001 of them benign.
+
+33
+00:02:14,339 --> 00:02:16,472
+So we need to look beyond accuracy.
+
+34
+00:02:17,978 --> 00:02:21,434
+The Train model tab lets you
+try your own labeled data.
+
+35
+00:02:22,014 --> 00:02:26,258
+Here, I’ll choose a decision tree
+and train it on the project CSV.
+
+36
+00:02:27,508 --> 00:02:32,841
+We can scan a link with this temporary model
+without replacing the saved models in Predict.
+
+37
+00:02:34,462 --> 00:02:37,320
+How well does this transfer
+to unfamiliar sites?
+
+38
+00:02:37,839 --> 00:02:44,089
+On a separate panel of 995 URLs,
+the support vector machine came out ahead.
+
+39
+00:02:44,609 --> 00:02:49,472
+We’ve reviewed both test sets before,
+so we still need an independent evaluation.
+
+40
+00:02:50,590 --> 00:02:53,533
+Phish-Net can help
+prioritize links for review.
+
+41
+00:02:54,173 --> 00:02:57,330
+A benign prediction alone
+can’t prove a link is safe.

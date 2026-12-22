@@ -271,7 +271,7 @@ The technical submission uses the five saved pipelines, the 70/30 split with see
 | [x] **DONE** | A | Prepare the PDF report | [Phish-Net project report](report/Phish-Net-Report.pdf) covers Sample B, preprocessing, the split, all five folds, selected settings, model choice, errors, feature importance and external performance. Verified the five test confusion matrices against the saved pipelines. |
 | [ ] | A | Submit the PDF report | Submit the prepared report through the course submission channel. |
 | [ ] | A + B | Submit the PowerPoint and short demo | Review the [interactive PDF slides](report/Phish-Net.pdf), [PowerPoint](report/Phish-Net.pptx) and [offline browser version](report/Phish-Net.html) together. Include a short demonstration of the final app. |
-| [ ] | B | Capture application screenshots and record a short video | Use the final build and include the shared deployment link in the submission. |
+| [x] **DONE** | B | Capture application screenshots and record a short video | The [three-minute showcase](report/Phish-Net-Showcase.mp4) uses local Standard Mode captures and includes English narration and [captions](report/Phish-Net-Captions.en.srt). Include the [shared deployment link](README.md#deployment) in the submission. |
 | [ ] | A + B | Prepare for the online presentation | Rehearse and present together using the PowerPoint. |
 
 Mark a row **DONE** and link its output once verified. The local scan parity check and final deployment are separate checkpoints.
