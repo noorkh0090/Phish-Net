@@ -257,7 +257,7 @@ Keep the Predict and Data and results tabs in `streamlit_app.py`. In the default
 - **DONE** [Course workflow](notebooks/train_and_test.ipynb), sections 1-6. Ordered numeric inputs, encoded target, fold-local median imputation and standard scaling, seed 42 stratified 70/30, five shared stratified folds, accuracy and F1 means and population SD, five algorithms and GridSearchCV. Mean validation macro-F1 selects the winner. Historical CV versus test tables, precision, recall, confusion matrices, ROC/AUC and importance plots are available. The reused test results are exploratory.
 - **DONE** [Grouped comparison](https://github.com/noorkh0090/Phish-Net/blob/4acc8173a49a27f58a471a523dae359f6309392d/notebooks/train_and_test.ipynb), section 9. Supplemental development evaluation only. Optional [ensemble](notebooks/xgboost_random_forest.ipynb) remains separate. [Saved models](artifacts/models/) load without fitting.
 - **Partial** [Streamlit](streamlit_app.py) supports the approved dataset preview, saved predictions, model selection for results and session training, confusion matrices, ROC and importance. The default scan uses all five models. The optional pair is separate.
-- **Partial** Source, [README](README.md), [requirements](requirements.txt) and initial deployment link exist. Current online release, instructor access and publication of local changes remain unverified. Missing final media and documents are tracked below.
+- **Partial** Source, [README](README.md), [requirements](requirements.txt) and initial deployment link exist. Current online release, instructor access and publication of local changes remain unverified. The checklist below tracks the report, presentation and remaining media.
 
 ## Course submission checklist
 
@@ -268,8 +268,9 @@ The technical submission uses the five saved pipelines, the 70/30 split with see
 | [x] **DONE** | A + B | GitHub repository and local run instructions | Repository and [README](README.md). Publishing the current revision is tracked above. |
 | [x] **DONE** | B | Synchronize dependency pins before submission | Exported [requirements.txt](requirements.txt) from the verified [uv.lock](uv.lock). A clean Python 3.14 install passed all 40 tests and a Streamlit smoke test covering sign-in, URL prediction, and ROC display. |
 | [x] **DONE** | B | Show the ROC curve in the web app | [Data and results](streamlit_app.py) displays four held-out ROC curves and Macro-AUC below the selected confusion matrix. Verified the plots for all five saved models locally. |
-| [ ] | A | Submit the PDF report | Assemble the dataset, preprocessing, split, CV, best parameters, final scores, model choice and feature explanation from the notebooks and [experiment report](report/feature-ablation.md). |
-| [ ] | A + B | Submit the PowerPoint and short demo | Cover the problem, objective, solution, results and a demonstration of the final app. |
+| [x] **DONE** | A | Prepare the PDF report | [Phish-Net project report](report/Phish-Net-Report.pdf) covers Sample B, preprocessing, the split, all five folds, selected settings, model choice, errors, feature importance and external performance. Verified the five test confusion matrices against the saved pipelines. |
+| [ ] | A | Submit the PDF report | Submit the prepared report through the course submission channel. |
+| [ ] | A + B | Submit the PowerPoint and short demo | Review the [interactive PDF slides](report/Phish-Net.pdf), [PowerPoint](report/Phish-Net.pptx) and [offline browser version](report/Phish-Net.html) together. Include a short demonstration of the final app. |
 | [ ] | B | Capture application screenshots and record a short video | Use the final build and include the shared deployment link in the submission. |
 | [ ] | A + B | Prepare for the online presentation | Rehearse and present together using the PowerPoint. |
 
