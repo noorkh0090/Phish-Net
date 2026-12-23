@@ -1,6 +1,6 @@
 # Phase 1 | Evaluation foundation
 
-**Development only.** Both protocols use the previously inspected 40,000 rows. Keep the original results for the course and historical comparisons. Neither partition establishes independent performance. See [Phase 0](CODE_AUDIT.md) for the history of test reuse.
+**Development only.** Both protocols use the previously inspected 40,000 rows. Keep the original results for the course and historical comparisons. Neither partition establishes independent performance. See [Phase 0](https://github.com/noorkh0090/Phish-Net/blob/4d8a82a0ccdca65188e4c3508dc0e46849c5994e/docs/CODE_AUDIT.md) for the history of test reuse.
 
 ## Reproduction
 

@@ -2,7 +2,7 @@
 
 ## Expanded working sample
 
-Standard uses arm B from the [data comparison](../report/data-comparison.md). The original filenames are retained for compatibility. Only the 18 numeric columns enter the models. Treat all URLs as inert text.
+Standard uses arm B from the [data comparison](https://github.com/noorkh0090/Phish-Net/blob/4d8a82a0ccdca65188e4c3508dc0e46849c5994e/report/data-comparison.md). The original filenames are retained for compatibility. Only the 18 numeric columns enter the models. Treat all URLs as inert text.
 
 | File | Rows | SHA-256 |
 | --- | ---: | --- |
@@ -17,7 +17,7 @@ Standard uses arm B from the [data comparison](../report/data-comparison.md). Th
 | Malware | 4,766 | 3,000 | 7,766 | 5,436 | 2,330 |
 | **Total** | **20,000** | **20,000** | **40,000** | **28,000** | **12,000** |
 
-The earlier sample used [Kaggle](https://www.kaggle.com/datasets/sid321axn/malicious-urls-dataset) and curated examples. The additional rows come from the private inner782 candidate with PhiUSIIL, OpenWebSearch, OpenPhish, Attrition and institutional sitemap labels. Excluding 64 UCI benign homepages with seed 42 yields exactly 20,000 additions. The [sampling record](../report/data-comparison.md#sampling-and-integrity) documents selection and ordering. No labels changed. The standalone additions file is outside the repository. Training uses only the combined sample and its export.
+The earlier sample used [Kaggle](https://www.kaggle.com/datasets/sid321axn/malicious-urls-dataset) and curated examples. The additional rows come from the private inner782 candidate with PhiUSIIL, OpenWebSearch, OpenPhish, Attrition and institutional sitemap labels. Excluding 64 UCI benign homepages with seed 42 yields exactly 20,000 additions. The [sampling record](https://github.com/noorkh0090/Phish-Net/blob/4d8a82a0ccdca65188e4c3508dc0e46849c5994e/report/data-comparison.md#sampling-and-integrity) documents selection and ordering. No labels changed. The standalone additions file is outside the repository. Training uses only the combined sample and its export.
 
 Regenerate the export from the project root with `uv run --locked python -m src.feature_extractor`. Paths derive from `WORKING_SAMPLE_PATH` in [feature_extractor.py](../src/feature_extractor.py).
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 186" width="1080" height="186" role="img" aria-label="Phish-Net">
+<defs>
+<linearGradient id="bg"><stop stop-color="#103249"/><stop offset=".55" stop-color="#081629"/><stop offset="1" stop-color="#102c44"/></linearGradient>
+<pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#83e9fb" opacity=".16"/></pattern>
+<g id="net" stroke="#51caba" fill="none"><path d="M0 46H93L139 92H221M0 92H80L127 139H199M0 140H58L106 92M145 20L179 54H232" opacity=".55" stroke-width="2"/><g fill="#65edd6"><circle cx="93" cy="46" r="4"/><circle cx="139" cy="92" r="4"/><circle cx="58" cy="140" r="4"/><circle cx="199" cy="139" r="4"/><circle cx="179" cy="54" r="4"/><circle cx="221" cy="92" r="4"/><circle cx="232" cy="54" r="4"/></g></g>
+</defs>
+<rect width="1080" height="186" rx="20" fill="url(#bg)"/><rect width="1080" height="186" rx="20" fill="url(#dots)"/>
+<use href="#net"/><use href="#net" transform="translate(1080 186) rotate(180)"/>
+<g fill="none" stroke="#65edd6" stroke-width="6" stroke-linejoin="round"><path d="M324 34L371 52V87Q371 130 324 153Q277 130 277 87V52Z"/>
+<g transform="translate(324 91) rotate(-45)" stroke-linecap="round"><path d="M-6-14H-19a14 14 0 0 0 0 28H-6M6-14H19a14 14 0 0 1 0 28H6M-13 0H13" stroke="#f5fcff"/></g></g>
+<text x="401" y="122" font-family="Arial, sans-serif" font-weight="700" font-size="82" fill="#f5fcff">Phish<tspan fill="#65edd6">-Net</tspan></text></svg>
